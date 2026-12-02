@@ -121,6 +121,14 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   legacyImportResult: LegacyImportResult | null = null;
   legacyStats = { total: 0, vigentes: 0, vencidos: 0, reclamados: 0 };
 
+  showExpiryBtn = false;
+  private readonly _expiryKeyHandler = (e: KeyboardEvent) => {
+    if (e.ctrlKey && e.altKey && e.key === 'p') {
+      e.preventDefault();
+      this.showExpiryBtn = !this.showExpiryBtn;
+    }
+  };
+
   editingExpiryCode: string | null = null;
   expiryEditRegistro = '';
   expiryEditVencimiento = '';
@@ -210,6 +218,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.swapManifest(this.ADMIN_MANIFEST);
     this.admin = admin;
+    document.addEventListener('keydown', this._expiryKeyHandler);
     this.loadCodes();
     this.loadTareas();
     this.loadMembershipLimits();
@@ -240,6 +249,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('keydown', this._expiryKeyHandler);
     if (this.timer) clearInterval(this.timer);
     if (this.sessionPollInterval) clearInterval(this.sessionPollInterval);
     this.adminEventSource?.close();
@@ -279,6 +289,12 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       const data = JSON.parse(event.data);
       if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
         this.loadLegacyCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('code-reactivated', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadCodes();
       }
     });
     this.adminEventSource.onerror = () => {
@@ -1658,4 +1674,5 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo resetear el código.' })
     });
   }
+
 }

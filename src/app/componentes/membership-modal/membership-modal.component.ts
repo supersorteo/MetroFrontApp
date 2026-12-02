@@ -123,7 +123,10 @@ export class MembershipModalComponent implements OnDestroy {
     const plan = this.planesPais?.plans.find(item => item.months === planMonths);
     const countryName = this.planesPais?.nombre || this.getCountryName();
     const price = plan ? `${Math.round(plan.amount).toLocaleString('es')} ${this.planesPais?.currency}` : '';
-    const text = `Hola! Quiero adquirir el plan de ${planMonths} meses${price ? ` (${price})` : ''} para MetroApp. Soy de ${countryName}.`;
+    const userCode = localStorage.getItem('userCode') || '';
+    const userEmail = this.userData?.email || '';
+    const identidad = [userCode && `Código: ${userCode}`, userEmail && `Email: ${userEmail}`].filter(Boolean).join(' | ');
+    const text = `Hola! Quiero adquirir el plan de ${planMonths} meses${price ? ` (${price})` : ''} para MetroApp. Soy de ${countryName}.${identidad ? `\n${identidad}` : ''}`;
     const phone = '5491128634744';
     window.open(`whatsapp://send?phone=${phone}&text=${encodeURIComponent(text)}`, '_blank');
 

@@ -360,5 +360,10 @@ export class AuthService {
     return this.http.patch<any>(`${this.apiUrl}/codes/${code}/preferences`, { selectedEmpresaId, selectedClienteId })
       .pipe(catchError(() => of(null)));
   }
+
+  getCodeStatus(code: string): Observable<{ code: string; fechaVencimiento: string }> {
+    return this.http.get<{ code: string; fechaVencimiento: string }>(`${this.apiUrl}/codes/${code}/status`)
+      .pipe(catchError(() => of({ code, fechaVencimiento: '' })));
+  }
 }
 

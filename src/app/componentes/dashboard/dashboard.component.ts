@@ -557,6 +557,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         this.codeExpired = false;
         this.bannerDismissed = false;
         this.showDashboardReactivateModal = false;
+        // Re-inicializar stores con el nuevo código para que liveQuery (IDB) y HTTP sync
+        // apunten al nuevo userCode sin necesitar un refresh de página.
+        this.empresaStore.init(ac.code);
         this.uiDialog.success({ title: '¡Reactivación exitosa!', text: 'Tu membresía fue renovada correctamente.' });
       },
       error: (err) => {
@@ -648,6 +651,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   dashReactivateEmail = '';
   dashReactivateLoading = false;
   dashReactivateError = '';
+
+  private expiryPollInterval: ReturnType<typeof setInterval> | null = null;
 
   @ViewChild('imageInput') imageInput!: ElementRef<HTMLInputElement>;
   @ViewChild('modalImagePreview') modalImagePreview!: ElementRef<HTMLImageElement>;
@@ -957,7 +962,7 @@ private presupuestoPendiente: SavedPresupuesto | null = null;
     if (index >= 0) {
       this.clientes[index] = normalized;
     } else {
-      this.clientes = [...this.clientes, normalized];
+      this.clientes = [normalized, ...this.clientes];
     }
 
     this.updatePaginatedClientes();
@@ -2715,6 +2720,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.destroy$.complete();
     // this.publicEventSource?.close(); // SSE reemplazado por polling
     if (this.mensajeInterval) clearInterval(this.mensajeInterval);
+    if (this.expiryPollInterval) clearInterval(this.expiryPollInterval);
     if (this.premiumCtaTimer) {
       clearTimeout(this.premiumCtaTimer);
       this.premiumCtaTimer = null;
@@ -5691,7 +5697,7 @@ fetchUserData(): void {
           return;
         }
         const now = new Date().getTime();
-        const expiryDate = new Date(fechaVencimiento).getTime();
+        const expiryDate = new Date(fechaVencimiento + 'T00:00:00').getTime();
         if (isNaN(expiryDate)) {
           this.remainingTime = 'Fecha inválida';
           return;
@@ -5701,9 +5707,16 @@ fetchUserData(): void {
           this.remainingTime = 'Código expirado';
           this.codeExpired = true;
           this.daysUntilExpiry = 0;
+          if (!this.expiryPollInterval && this.userCode) {
+            this.expiryPollInterval = setInterval(() => this.checkExpiryRestored(), 60_000);
+          }
           return;
         }
         this.codeExpired = false;
+        if (this.expiryPollInterval) {
+          clearInterval(this.expiryPollInterval);
+          this.expiryPollInterval = null;
+        }
         const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
         const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
@@ -5728,6 +5741,20 @@ fetchUserData(): void {
           localStorage.setItem('demoPais', this.userData.pais);
         }
         this.abrirModalPlanes();
+      }
+
+      private checkExpiryRestored(): void {
+        if (!this.userCode) return;
+        this.authService.getCodeStatus(this.userCode).subscribe(res => {
+          if (res.fechaVencimiento && new Date(res.fechaVencimiento + 'T00:00:00') > new Date()) {
+            clearInterval(this.expiryPollInterval!);
+            this.expiryPollInterval = null;
+            this.userData = { ...this.userData, fechaVencimiento: res.fechaVencimiento };
+            localStorage.setItem('userData', JSON.stringify(this.userData));
+            this.calculateRemainingTime(res.fechaVencimiento);
+            this.uiDialog.success({ title: '¡Acceso renovado!', text: 'Tu membresía fue activada.' });
+          }
+        });
       }
 
   private _logoResolveToken: symbol | null = null;
