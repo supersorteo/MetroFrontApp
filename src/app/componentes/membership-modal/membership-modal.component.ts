@@ -37,6 +37,7 @@ export interface MembershipWhatsAppSelection {
 })
 export class MembershipModalComponent implements OnDestroy {
   @Input() userData: MembershipUserData | null = null;
+  @Input() sourceCode?: string;
   @Output() checkout = new EventEmitter<MembershipCheckoutSelection>();
   @Output() whatsapp = new EventEmitter<MembershipWhatsAppSelection>();
 
@@ -123,7 +124,8 @@ export class MembershipModalComponent implements OnDestroy {
     const plan = this.planesPais?.plans.find(item => item.months === planMonths);
     const countryName = this.planesPais?.nombre || this.getCountryName();
     const price = plan ? `${Math.round(plan.amount).toLocaleString('es')} ${this.planesPais?.currency}` : '';
-    const userCode = localStorage.getItem('userCode') || '';
+    const rawCode = this.sourceCode || localStorage.getItem('userCode') || '';
+    const userCode = rawCode !== 'demo' ? rawCode : '';
     const userEmail = this.userData?.email || '';
     const identidad = [userCode && `Código: ${userCode}`, userEmail && `Email: ${userEmail}`].filter(Boolean).join(' | ');
     const text = `Hola! Quiero adquirir el plan de ${planMonths} meses${price ? ` (${price})` : ''} para MetroApp. Soy de ${countryName}.${identidad ? `\n${identidad}` : ''}`;

@@ -995,8 +995,9 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingCheckout = true;
+      const mpSourceCode = this.expiredCode || localStorage.getItem('userCode') || undefined;
       this.membershipPaymentService.createCheckout(
-        buildMembershipCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`)
+        buildMembershipCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, mpSourceCode !== 'demo' ? mpSourceCode : undefined)
       ).subscribe({
         next: (order) => {
           this.isStartingCheckout = false;
@@ -1032,8 +1033,9 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingPayPal = true;
+      const ppSourceCode = this.expiredCode || localStorage.getItem('userCode') || undefined;
       this.payPalPaymentService.createCheckout(
-        buildPayPalCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`)
+        buildPayPalCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, ppSourceCode !== 'demo' ? ppSourceCode : undefined)
       ).subscribe({
         next: (order) => {
           this.isStartingPayPal = false;

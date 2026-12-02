@@ -60,6 +60,7 @@
   <app-membership-modal
     #membershipModal
     [userData]="membershipUserData"
+    [sourceCode]="membershipSourceCode"
     (checkout)="irAlCheckoutDesdeCalculadora($event)"
     (whatsapp)="pagarPorWhatsAppDesdeCalculadora($event)">
   </app-membership-modal>

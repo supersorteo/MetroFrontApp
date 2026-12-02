@@ -71,7 +71,7 @@ export function validateMembershipCheckoutForm(
   };
 }
 
-export function buildMembershipCheckoutPayload(form: MembershipCheckoutForm, callbackUrl: string) {
+export function buildMembershipCheckoutPayload(form: MembershipCheckoutForm, callbackUrl: string, sourceCode?: string) {
   return {
     countryCode: form.countryCode!,
     planMonths: form.planMonths!,
@@ -80,11 +80,12 @@ export function buildMembershipCheckoutPayload(form: MembershipCheckoutForm, cal
     payerPhone: form.payerPhone.trim(),
     payerDocument: form.payerDocument.trim(),
     province: form.province.trim(),
-    callbackUrl
+    callbackUrl,
+    sourceCode: sourceCode || undefined
   };
 }
 
-export function buildPayPalCheckoutPayload(form: MembershipCheckoutForm, callbackUrl: string) {
+export function buildPayPalCheckoutPayload(form: MembershipCheckoutForm, callbackUrl: string, sourceCode?: string) {
   return {
     countryCode: form.countryCode!,
     planMonths: form.planMonths!,
@@ -93,6 +94,7 @@ export function buildPayPalCheckoutPayload(form: MembershipCheckoutForm, callbac
     payerPhone: form.payerPhone.trim() || undefined,
     payerDocument: form.payerDocument.trim() || undefined,
     province: form.province.trim(),
-    callbackUrl
+    callbackUrl,
+    sourceCode: sourceCode || undefined
   };
 }

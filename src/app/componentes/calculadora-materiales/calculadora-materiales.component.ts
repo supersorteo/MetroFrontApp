@@ -749,6 +749,10 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
     if (!raw) return null;
     try { return JSON.parse(raw) as MembershipUserData; } catch { return null; }
   })();
+  get membershipSourceCode(): string | undefined {
+    const uc = localStorage.getItem('userCode');
+    return uc && uc !== 'demo' ? uc : undefined;
+  }
   @ViewChild(MembershipModalComponent) private membershipModal?: MembershipModalComponent;
   ultimasTareasOpen = signal(false);
   historialOpen = signal(false);

@@ -297,6 +297,12 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
         this.loadCodes();
       }
     });
+    this.adminEventSource.addEventListener('code-paid', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadCodes();
+      }
+    });
     this.adminEventSource.onerror = () => {
       this.adminEventSource?.close();
       setTimeout(() => this.subscribeToAdminEvents(), 5000);

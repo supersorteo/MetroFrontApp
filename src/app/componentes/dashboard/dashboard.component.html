@@ -901,6 +901,7 @@
 <app-membership-modal
   #membershipModal
   [userData]="userData"
+  [sourceCode]="userCode !== 'demo' ? userCode : undefined"
   (checkout)="onMembershipCheckout($event)"
   (whatsapp)="onMembershipWhatsApp($event)">
 </app-membership-modal>
