@@ -86,18 +86,11 @@
           <span class="login-demo-country__coming-soon">Próximamente</span>
         </button>
 
-        <button
-          type="button"
-          class="login-demo-country__btn"
-          [class.login-demo-country__btn--disabled]="!isDemoCountryAvailable('Uruguay')"
-          [disabled]="!isDemoCountryAvailable('Uruguay')"
-          (click)="activarModoPrueba('Uruguay')"
-        >
+        <button class="login-demo-country__btn" (click)="activarModoPrueba('Uruguay')">
           <span class="login-demo-country__flag-scene">
             <span class="fi fi-uy login-demo-country__flag"></span>
           </span>
           <span class="login-demo-country__name">Uruguay</span>
-          <span class="login-demo-country__coming-soon">Próximamente</span>
         </button>
 
       </div>

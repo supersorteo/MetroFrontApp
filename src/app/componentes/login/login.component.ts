@@ -81,7 +81,7 @@ export class LoginComponent implements OnInit, OnDestroy {
    { nombre: 'Colombia', codigo: 'CO', flag: 'https://flagcdn.com/co.svg' },
    { nombre: 'Uruguay', codigo: 'UY', flag: 'https://flagcdn.com/uy.svg' }
   ];
-  private readonly unavailableCountries = new Set(['colombia', 'uruguay']);
+  private readonly unavailableCountries = new Set(['colombia']);
   membershipCountries: MembershipCountryOption[] = [];
   purchaseCountryCode: string | null = null;
   purchasePlanMonths: number | null = 3;
