@@ -289,18 +289,18 @@
   }
 
   <div class="calc-body">
-    @for (cat of categorias; track cat) {
+    @for (cat of categoriasParaRenderizar; track cat) {
       @if (isCategoriaVisible(cat)) {
         <div class="calc-category">
-          <div class="calc-category__header">
-            <i class="bi {{ getCategoriaIcono(cat) }}"></i>
-            <span>{{ cat }}</span>
+          <div class="calc-category__header" [class.calc-category__header--demo]="cat === DEMO_ENABLED_SECTION">
+            <i class="bi {{ cat === DEMO_ENABLED_SECTION ? 'bi-stars' : getCategoriaIcono(cat) }}"></i>
+            <span>{{ cat === DEMO_ENABLED_SECTION ? 'Disponibles en tu prueba' : cat }}</span>
             <span class="calc-category__count">{{ filteredByCategoria(cat).length }}</span>
           </div>
 
           <div class="calc-tasks">
             @for (tarea of filteredByCategoria(cat); track tarea.id) {
-              <div class="calc-card" [id]="'tarea-' + tarea.id" [class.calc-card--expanded]="isExpanded(tarea.id)" [class.calc-card--done]="hasResultados(tarea.id)">
+              <div class="calc-card" [id]="'tarea-' + tarea.id" [class.calc-card--expanded]="isExpanded(tarea.id)" [class.calc-card--done]="hasResultados(tarea.id)" [class.calc-card--locked]="isTrialMode && !isTareaHabilitada(tarea.id)">
 
                 <button class="calc-card__head" (click)="toggleExpand(tarea.id)">
                   <div class="calc-card__head-left">
@@ -319,6 +319,9 @@
                         <i class="bi bi-check-circle-fill calc-card__done-icon"></i>
                       }
                       <i class="bi calc-card__chevron" [class.bi-chevron-up]="isExpanded(tarea.id)" [class.bi-chevron-down]="!isExpanded(tarea.id)"></i>
+                      @if (isTrialMode && !isTareaHabilitada(tarea.id)) {
+                        <i class="bi bi-lock-fill calc-card__lock-icon" aria-label="Disponible en plan VIP"></i>
+                      }
                     </div>
                   </div>
                 </button>
@@ -340,16 +343,22 @@
                             [ngModel]="getInputValue(tarea.id)"
                             (ngModelChange)="setInputValue(tarea.id, $event)"
                             (keyup.enter)="calcular(tarea)"
+                            [disabled]="isTrialMode && !isTareaHabilitada(tarea.id)"
                           />
                           <span class="calc-input-group__unit">{{ tarea.unidad }}</span>
                         </div>
                       </div>
                       <div class="calc-input-actions">
-                        <button class="btn-calc" (click)="calcular(tarea)" [disabled]="!getInputValue(tarea.id)" [class.btn-calc--limit]="isTrialCalculationLimitReached()">
+                        <button class="btn-calc" (click)="calcular(tarea)" [disabled]="!getInputValue(tarea.id) || (isTrialMode && !isTareaHabilitada(tarea.id))" [class.btn-calc--limit]="isTrialCalculationLimitReached()">
                           <i class="bi bi-calculator"></i> Calcular
                         </button>
                       </div>
                     </div>
+                    @if (isTrialMode && !isTareaHabilitada(tarea.id)) {
+                      <p class="calc-card__lock-msg">
+                        <i class="bi bi-lock-fill"></i> Disponible en plan VIP
+                      </p>
+                    }
 
                     @if (hasResultados(tarea.id)) {
                       <div class="calc-results">

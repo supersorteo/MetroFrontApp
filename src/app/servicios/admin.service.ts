@@ -40,6 +40,8 @@ export interface AdminMembershipLimits {
   precio6Meses: number | null;
   precio12Meses: number | null;
   moneda: string | null;
+  tasaCambio: number | null;
+  tasaActual: number | null;  // solo lectura desde el backend, no se envía al PUT
 }
 
 const SESSION_KEY = 'metro_admin_session';
@@ -177,6 +179,12 @@ export class AdminService {
 
   updateLimits(id: string, limits: AdminMembershipLimits): Observable<AdminMembershipLimits | null> {
     return this.http.put<AdminMembershipLimits>(`${API_URL}/${id}/limits`, limits).pipe(
+      catchError(() => of(null))
+    );
+  }
+
+  getFxRate(moneda: string): Observable<{ rate: number; fromApi: boolean; error?: string } | null> {
+    return this.http.get<{ rate: number; fromApi: boolean; error?: string }>(`${API_URL}/fx-rate/${moneda}`).pipe(
       catchError(() => of(null))
     );
   }

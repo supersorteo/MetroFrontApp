@@ -2,7 +2,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject } from '@angular/core';
 import { interval, lastValueFrom, Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -403,22 +403,32 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.userData?.pais === 'Argentina';
   }
 
+  get mostrarMaterialesProximamente(): boolean {
+    const pais = this.userData?.pais;
+    return pais === 'Uruguay' || pais === 'Colombia';
+  }
+
   abrirPreciosMateriales(): void {
     const el = document.getElementById('preciosMaterialesModal');
     if (!el) return;
     new (window as any).bootstrap.Modal(el).show();
-    if (this.precios.length > 0) return;
-    this.preciosLoading = true;
-    this.precioMaterialService.getByPais(this.userData.pais).subscribe({
-      next: data => {
-        this.precios = data;
-        this.categorias = Array.from(new Set(data.map(p => p.categoriaNombre)))
-          .sort((a, b) => a.localeCompare(b, 'es'));
-        this.filtrarPrecios();
-        this.preciosLoading = false;
-      },
-      error: () => { this.preciosLoading = false; }
-    });
+    // Solo muestra spinner en la primera carga; re-aperturas actualizan en background.
+    if (this.precios.length === 0) this.preciosLoading = true;
+    // Sincroniza el factor desde el servidor antes de leer los precios.
+    // Garantiza que tanto el mismo usuario (sesión única) como distintos usuarios
+    // vean el factor actualizado sin refrescar la página.
+    this.ajustePrecioService.syncMaterialAdminFactor$(this.userData.pais)
+      .pipe(switchMap(() => this.precioMaterialService.getByPais(this.userData.pais)))
+      .subscribe({
+        next: data => {
+          this.precios = data;
+          this.categorias = Array.from(new Set(data.map(p => p.categoriaNombre)))
+            .sort((a, b) => a.localeCompare(b, 'es'));
+          this.filtrarPrecios();
+          this.preciosLoading = false;
+        },
+        error: () => { this.preciosLoading = false; }
+      });
   }
 
   abrirDropdownFiltro(event: Event): void {

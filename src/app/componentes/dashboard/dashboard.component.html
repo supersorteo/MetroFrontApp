@@ -317,6 +317,16 @@
 
       </li>
 
+      <li class="w-100 mt-2 text-center" *ngIf="mostrarMaterialesProximamente">
+
+        <button class="btn btn-secondary btn-block w-100" disabled title="Próximamente disponible para tu país">
+
+          <i class="bi bi-tags" aria-hidden="true" style="margin-right: 6px;"></i>PRECIOS DE MATERIALES&nbsp;<span class="badge bg-warning text-dark" style="font-size:0.6rem;vertical-align:middle">Próximamente</span>
+
+        </button>
+
+      </li>
+
       <li class="w-100 mt-2 text-center" *ngIf="legacyBudgetTasks.length > 0">
 
         <button class="btn btn-outline-secondary btn-block w-100 animate legacy-budget-sidebar-button"

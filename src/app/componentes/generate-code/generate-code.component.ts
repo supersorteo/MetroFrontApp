@@ -86,6 +86,11 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   porcentajeBajarAdmin: number | null = null;
   factorAdmin = 1;
 
+  showAjusteMaterialesPanel = false;
+  porcentajeSubirMaterial: number | null = null;
+  porcentajeBajarMaterial: number | null = null;
+  factorMaterial = 1;
+
   editAdminNombre = '';
   editAdminUsername = '';
   editAdminPassword = '';
@@ -223,6 +228,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.loadTareas();
     this.loadMembershipLimits();
     if (admin.pais === 'argentina') this.loadLegacyCodes();
+    this.factorMaterial = this.ajustePrecioService.getMaterialAdminFactorLocal(admin.pais);
+    this.ajustePrecioService.syncMaterialAdminFactor(admin.pais);
     this.loadAdminPrecios();
     this.loadAdminPreciosCategorias();
     this.timer = setInterval(() => this.updateRemainingTimes(), 1000);
@@ -667,10 +674,14 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       precio3Meses: null,
       precio6Meses: null,
       precio12Meses: null,
-      moneda: null
+      moneda: null,
+      tasaCambio: null,
+      tasaActual: null
     };
 
     this.limitsDraft = { ...base };
+    this.initTasa();
+    this.initPreciosUsd();
     this.showLimitsPanel = true;
   }
 
@@ -678,6 +689,97 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.showLimitsPanel = false;
     this.limitsDraft = null;
     this.limitsSaving = false;
+  }
+
+  readonly basePlansUsd: Record<number, number> = { 3: 10, 6: 18, 12: 30 };
+
+  /* USD de trabajo por plan (editable en la UI, NO se persiste como campo directo) */
+  preciosUsd: Record<number, number> = { 3: 10, 6: 18, 12: 30 };
+
+  /** Inicializa preciosUsd al abrir el panel: deriva USD de precio_local / tasa, o usa base. */
+  private initPreciosUsd(): void {
+    const d = this.limitsDraft;
+    if (!d) return;
+    const tasa = d.tasaCambio ?? d.tasaActual ?? 0;
+    for (const m of [3, 6, 12] as const) {
+      const local = m === 3 ? d.precio3Meses : m === 6 ? d.precio6Meses : d.precio12Meses;
+      this.preciosUsd[m] = (local && local > 0 && tasa > 0)
+        ? parseFloat((local / tasa).toFixed(4))
+        : this.basePlansUsd[m];
+    }
+  }
+
+  tasaRefreshing = false;
+  tasaStatus: 'api' | 'fallback' | 'error' | null = null;
+
+  /** Pre-carga la tasa con tasaActual si tasaCambio no está guardada. */
+  private initTasa(): void {
+    if (this.limitsDraft && (!this.limitsDraft.tasaCambio || this.limitsDraft.tasaCambio <= 0)) {
+      this.limitsDraft.tasaCambio = this.limitsDraft.tasaActual ?? null;
+    }
+    this.tasaStatus = null;
+  }
+
+  /** Consulta la API live, invalida caché en el backend y actualiza el campo de tasa. */
+  refreshTasa(): void {
+    if (!this.limitsDraft?.moneda || this.tasaRefreshing) return;
+    this.tasaRefreshing = true;
+    this.tasaStatus = null;
+    this.adminService.getFxRate(this.limitsDraft.moneda).subscribe({
+      next: (res) => {
+        this.tasaRefreshing = false;
+        if (res?.rate) {
+          this.limitsDraft!.tasaCambio = res.rate;
+          this.tasaStatus = res.fromApi ? 'api' : 'fallback';
+          this.initPreciosUsd();
+          this.onTasaCambioChange();
+        } else {
+          this.tasaStatus = 'error';
+        }
+      },
+      error: () => {
+        this.tasaRefreshing = false;
+        this.tasaStatus = 'error';
+      }
+    });
+  }
+
+  /** Limpia la tasa guardada → al guardar, el backend vuelve a usar la API automáticamente. */
+  clearTasa(): void {
+    if (!this.limitsDraft) return;
+    this.limitsDraft.tasaCambio = null;
+    this.tasaStatus = null;
+    this.initPreciosUsd();
+  }
+
+  /** Admin cambió la TASA → recalcula precios locales desde USD de trabajo × tasa nueva. */
+  onTasaCambioChange(): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const t = d.tasaCambio;
+    d.precio3Meses  = Math.round(this.preciosUsd[3]  * t);
+    d.precio6Meses  = Math.round(this.preciosUsd[6]  * t);
+    d.precio12Meses = Math.round(this.preciosUsd[12] * t);
+  }
+
+  /** Admin cambió el precio LOCAL → actualiza el USD de trabajo correspondiente. */
+  onLocalPriceChange(meses: 3 | 6 | 12): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const local = meses === 3 ? d.precio3Meses : meses === 6 ? d.precio6Meses : d.precio12Meses;
+    this.preciosUsd[meses] = (local && local > 0)
+      ? parseFloat((local / d.tasaCambio).toFixed(4))
+      : this.basePlansUsd[meses];
+  }
+
+  /** Admin cambió el precio USD → recalcula precio local × tasa. */
+  onUsdPriceChange(meses: 3 | 6 | 12): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const local = Math.round(this.preciosUsd[meses] * d.tasaCambio);
+    if (meses === 3)  d.precio3Meses  = local;
+    if (meses === 6)  d.precio6Meses  = local;
+    if (meses === 12) d.precio12Meses = local;
   }
 
   async saveLimits(): Promise<void> {
@@ -990,6 +1092,83 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.tareaForm = { tarea: '', descripcion: '', costo: 0, rubro: '', categoria: '', area: 1, descuento: 0 };
   }
 
+  get factorMaterialDisplay(): string {
+    if (this.factorMaterial === 1) return 'Sin ajuste';
+    const pct = (this.factorMaterial - 1) * 100;
+    return pct > 0 ? `+${pct.toFixed(4)}%` : `${pct.toFixed(4)}%`;
+  }
+
+  async ajustarPreciosMaterial(): Promise<void> {
+    const porcentaje = parseFloat(String(this.porcentajeSubirMaterial));
+    if (isNaN(porcentaje) || porcentaje <= 0 || porcentaje > 500) {
+      this.uiDialog.warning({ title: 'Valor inválido', text: 'Ingresá un porcentaje entre 0.01 y 500.' });
+      return;
+    }
+    if (!this.adminPrecios.length) {
+      this.uiDialog.warning({ title: 'Sin materiales', text: 'No hay materiales en el catálogo para ajustar.' });
+      return;
+    }
+    const confirmed = await this.uiDialog.confirm({
+      title: `Subir precios de materiales ${porcentaje}%`,
+      text: `Los precios de materiales de ${this.admin.pais} se incrementarán un ${porcentaje}% para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, subir',
+      cancelText: 'Cancelar',
+      tone: 'primary',
+      icon: 'question'
+    });
+    if (!confirmed) return;
+    const delta = 1 + porcentaje / 100;
+    this.factorMaterial = Math.round(this.factorMaterial * delta * 1_000_000) / 1_000_000;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'subir', porcentaje);
+    this.porcentajeSubirMaterial = null;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Lista actualizada', text: `Precios de materiales incrementados en ${porcentaje}% para todos los usuarios de ${this.admin.pais}.` });
+  }
+
+  async disminuirPreciosMaterial(): Promise<void> {
+    const porcentaje = parseFloat(String(this.porcentajeBajarMaterial));
+    if (isNaN(porcentaje) || porcentaje <= 0 || porcentaje > 100) {
+      this.uiDialog.warning({ title: 'Valor inválido', text: 'Ingresá un porcentaje entre 0.01 y 100.' });
+      return;
+    }
+    if (!this.adminPrecios.length) {
+      this.uiDialog.warning({ title: 'Sin materiales', text: 'No hay materiales en el catálogo para ajustar.' });
+      return;
+    }
+    const confirmed = await this.uiDialog.confirm({
+      title: `Bajar precios de materiales ${porcentaje}%`,
+      text: `Los precios de materiales de ${this.admin.pais} se reducirán un ${porcentaje}% para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, bajar',
+      cancelText: 'Cancelar',
+      tone: 'warning',
+      icon: 'warning'
+    });
+    if (!confirmed) return;
+    const delta = 1 - porcentaje / 100;
+    this.factorMaterial = Math.round(this.factorMaterial * delta * 1_000_000) / 1_000_000;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'bajar', porcentaje);
+    this.porcentajeBajarMaterial = null;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Lista actualizada', text: `Precios de materiales reducidos en ${porcentaje}% para todos los usuarios de ${this.admin.pais}.` });
+  }
+
+  async reestablecerPreciosMaterial(): Promise<void> {
+    const confirmed = await this.uiDialog.confirm({
+      title: 'Restablecer precios de materiales',
+      text: `Se eliminarán todos los ajustes activos y los precios de materiales de ${this.admin.pais} volverán a sus valores originales para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, restablecer',
+      cancelText: 'Cancelar',
+      tone: 'warning',
+      icon: 'warning'
+    });
+    if (!confirmed) return;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'reestablecer');
+    this.factorMaterial = 1;
+    this.showAjusteMaterialesPanel = false;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Precios restablecidos', text: `Se restauraron los precios originales de materiales para todos los usuarios de ${this.admin.pais}.` });
+  }
+
   // ── PRECIOS DE MATERIALES ADMIN ──────────────────────────────────────
   adminPrecios: PrecioMaterial[] = [];
   adminPreciosTotal = 0;
@@ -1100,7 +1279,9 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.adminPreciosBuscar, this.adminPreciosCategoriasSeleccionadas
     ).subscribe({
       next: page => {
-        this.adminPrecios = page.content;
+        this.adminPrecios = this.factorMaterial !== 1
+          ? page.content.map(p => ({ ...p, precio: p.precio * this.factorMaterial }))
+          : page.content;
         this.adminPreciosTotal = page.totalElements;
         this.adminPreciosTotalPages = page.totalPages;
         this.adminPreciosLoading = false;

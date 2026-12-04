@@ -826,6 +826,12 @@
             </div>
           </div>
 
+          <button class="gen-btn gen-btn--price" (click)="showAjusteMaterialesPanel = true" title="Ajustar precios de materiales">
+            <span class="gen-btn__icon">%</span>
+            <span class="gen-btn__text">Ajustar precios</span>
+            <span *ngIf="factorMaterial !== 1" class="gen-btn__badge">{{ factorMaterialDisplay }}</span>
+          </button>
+
           <button class="gen-btn gen-btn--task" (click)="abrirNuevoPrecio()">
             <span class="gen-btn__icon">➕</span>
             <span class="gen-btn__text">Nuevo material</span>
@@ -931,6 +937,76 @@
   </nav>
 
   <button class="an-fab" (click)="navOpen = !navOpen" aria-label="Abrir navegación">&#9776;</button>
+
+  <!-- ── Modal Ajuste de Precios de Materiales ───── -->
+  <div class="admin-overlay" *ngIf="showAjusteMaterialesPanel" (click)="showAjusteMaterialesPanel = false">
+    <div class="limits-modal ap-modal" (click)="$event.stopPropagation()">
+
+      <div class="limits-modal__header">
+        <div>
+          <h3>Ajuste de precios de materiales</h3>
+          <p>{{ admin.pais | titlecase }} &middot; Ajuste actual: <strong>{{ factorMaterialDisplay }}</strong></p>
+        </div>
+        <button class="limits-modal__close" type="button" (click)="showAjusteMaterialesPanel = false">&#x00D7;</button>
+      </div>
+
+      <div class="limits-modal__body">
+
+        <!-- SUBIR -->
+        <section class="ap-section">
+          <p class="ap-section__label ap-section__label--up">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+              <path fill-rule="evenodd" d="M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5"/>
+            </svg>
+            Subir precios
+          </p>
+          <div class="ap-row">
+            <div class="ap-input-wrap">
+              <input type="number" class="ap-input" [(ngModel)]="porcentajeSubirMaterial"
+                     placeholder="Ej: 5.50" min="0.01" max="500" step="0.01">
+              <span class="ap-input__suffix">%</span>
+            </div>
+            <button class="ap-btn ap-btn--up" (click)="ajustarPreciosMaterial()">Aplicar</button>
+          </div>
+        </section>
+
+        <!-- BAJAR -->
+        <section class="ap-section">
+          <p class="ap-section__label ap-section__label--down">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+              <path fill-rule="evenodd" d="M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1"/>
+            </svg>
+            Bajar precios
+          </p>
+          <div class="ap-row">
+            <div class="ap-input-wrap">
+              <input type="number" class="ap-input" [(ngModel)]="porcentajeBajarMaterial"
+                     placeholder="Ej: 5.50" min="0.01" max="100" step="0.01">
+              <span class="ap-input__suffix">%</span>
+            </div>
+            <button class="ap-btn ap-btn--down" (click)="disminuirPreciosMaterial()">Aplicar</button>
+          </div>
+        </section>
+
+        <!-- REESTABLECER -->
+        <section class="ap-section ap-section--reset">
+          <p class="ap-section__desc">Restaura todos los precios de materiales a sus valores originales del catálogo, eliminando cualquier ajuste activo.</p>
+          <button class="ap-btn ap-btn--reset" (click)="reestablecerPreciosMaterial()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
+              <path d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41m-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9"/>
+              <path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5 5 0 0 0 8 3M3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9z"/>
+            </svg>
+            Restablecer precios originales
+          </button>
+        </section>
+
+      </div>
+
+      <div class="limits-modal__footer">
+        <button class="ea-btn ea-btn--cancel" type="button" (click)="showAjusteMaterialesPanel = false">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ── Modal Ajuste de Precios ──────────────────── -->
   <div class="admin-overlay" *ngIf="showAjustePreciosPanel" (click)="showAjustePreciosPanel = false">
@@ -1386,19 +1462,99 @@
             Precios de membresía
             <span class="limits-form-card__currency" *ngIf="draft.moneda">{{ draft.moneda }}</span>
           </div>
-          <div class="limits-form-grid limits-form-grid--prices">
-            <label class="limits-field">
-              <span>3 meses</span>
-              <input type="number" min="0" step="1" [(ngModel)]="draft.precio3Meses">
-            </label>
-            <label class="limits-field">
-              <span>6 meses</span>
-              <input type="number" min="0" step="1" [(ngModel)]="draft.precio6Meses">
-            </label>
-            <label class="limits-field limits-field--vip12">
-              <span>12 meses</span>
-              <input type="number" min="0" step="1" [(ngModel)]="draft.precio12Meses">
-            </label>
+
+          <div class="price-calculator">
+
+            <!-- Fila de tasa -->
+            <div class="price-calc__tasa-row">
+              <span class="price-calc__tasa-label">Tasa de cambio</span>
+              <span class="price-calc__tasa-eq">1 USD =</span>
+              <input class="price-calc__tasa-input"
+                     type="number" min="0" step="0.01"
+                     [(ngModel)]="draft.tasaCambio"
+                     (ngModelChange)="onTasaCambioChange()"
+                     placeholder="—">
+              <span class="price-calc__tasa-moneda">{{ draft.moneda }}</span>
+
+              <!-- Estado de la última consulta a la API -->
+              <span class="price-calc__tasa-status price-calc__tasa-status--api"    *ngIf="tasaStatus === 'api'">✓ API live</span>
+              <span class="price-calc__tasa-status price-calc__tasa-status--fallback" *ngIf="tasaStatus === 'fallback'">⚠ Respaldo (API falló)</span>
+              <span class="price-calc__tasa-status price-calc__tasa-status--error"  *ngIf="tasaStatus === 'error'">✕ Sin conexión</span>
+
+              <!-- Acciones -->
+              <button class="price-calc__btn price-calc__btn--refresh"
+                      type="button" (click)="refreshTasa()"
+                      [disabled]="tasaRefreshing"
+                      title="Consultar cotización en tiempo real">
+                <span *ngIf="!tasaRefreshing">⟳ Actualizar</span>
+                <span *ngIf="tasaRefreshing">...</span>
+              </button>
+              <button class="price-calc__btn price-calc__btn--clear"
+                      type="button" (click)="clearTasa()"
+                      *ngIf="draft.tasaCambio && draft.tasaCambio > 0"
+                      title="Limpiar tasa fijada → el backend volverá a usar la API automáticamente">
+                ✕ Auto
+              </button>
+            </div>
+            <p class="price-calc__tasa-hint">
+              Fijá un valor de respaldo para cuando la API de cotización no responda.
+              <strong>⟳ Actualizar</strong> consulta la cotización en tiempo real y la pre-carga aquí.
+              <strong>✕ Auto</strong> limpia la tasa fijada (el sistema vuelve a usar la API automáticamente).
+            </p>
+
+            <!-- Encabezado columnas -->
+            <div class="price-calc__header">
+              <span class="price-calc__col-plan">Plan</span>
+              <span class="price-calc__col-usd">USD</span>
+              <span class="price-calc__col-eq">=</span>
+              <span class="price-calc__col-local">{{ draft.moneda ?? 'Local' }}</span>
+            </div>
+
+            <!-- Fila plan 3 meses -->
+            <div class="price-calc__row">
+              <span class="price-calc__plan-name price-calc__plan--3">VIP 3 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="preciosUsd[3]" (ngModelChange)="onUsdPriceChange(3)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="draft.precio3Meses" (ngModelChange)="onLocalPriceChange(3)">
+              </div>
+            </div>
+
+            <!-- Fila plan 6 meses -->
+            <div class="price-calc__row">
+              <span class="price-calc__plan-name price-calc__plan--6">VIP 6 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="preciosUsd[6]" (ngModelChange)="onUsdPriceChange(6)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="draft.precio6Meses" (ngModelChange)="onLocalPriceChange(6)">
+              </div>
+            </div>
+
+            <!-- Fila plan 12 meses -->
+            <div class="price-calc__row price-calc__row--vip12">
+              <span class="price-calc__plan-name price-calc__plan--12">VIP 12 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="preciosUsd[12]" (ngModelChange)="onUsdPriceChange(12)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="draft.precio12Meses" (ngModelChange)="onLocalPriceChange(12)">
+              </div>
+            </div>
+
           </div>
         </section>
       </div>
