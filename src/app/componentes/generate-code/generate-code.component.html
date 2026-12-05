@@ -514,7 +514,8 @@
               <td class="td--date">{{ formatDate(lc.fechaAdquisicion) }}</td>
               <td class="td--date">{{ formatDate(lc.fechaVencimiento) }}</td>
               <td>
-                <span class="remaining" [class.remaining--expired]="!isLegacyVigente(lc)">
+                <span *ngIf="isLegacyMigrado(lc)" class="remaining remaining--migrated">Migrado</span>
+                <span *ngIf="!isLegacyMigrado(lc)" class="remaining" [class.remaining--expired]="!isLegacyVigente(lc)">
                   {{ isLegacyVigente(lc) ? 'Vigente' : 'Vencido' }}
                 </span>
               </td>

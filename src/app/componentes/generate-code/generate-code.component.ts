@@ -1480,10 +1480,14 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   isLegacyVigente(lc: LegacyCodeDTO): boolean {
-    if (!lc.fechaVencimiento) return false;
+    if (!lc.fechaVencimiento || lc.migrated) return false;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return this.parseLegacyDate(lc.fechaVencimiento) >= today;
+  }
+
+  isLegacyMigrado(lc: LegacyCodeDTO): boolean {
+    return !!lc.migrated;
   }
 
   async deleteLegacyCode(lc: LegacyCodeDTO): Promise<void> {

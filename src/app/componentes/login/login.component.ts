@@ -977,7 +977,7 @@ pedirCodigoPorWhatsApp(): void {
       });
     }
 
-    startMembershipCheckout(): void {
+    async startMembershipCheckout(): Promise<void> {
       const validation = validateMembershipCheckoutForm(
         this.purchaseCheckoutForm,
         this.selectedMembershipCountry?.nombre || null
@@ -995,7 +995,17 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingCheckout = true;
-      const mpSourceCode = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const mpSourceCode   = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const mpCurrentEmail = (localStorage.getItem('userEmail') || '').trim().toLowerCase();
+      const mpPayerEmail   = (this.purchaseCheckoutForm.payerEmail || '').trim().toLowerCase();
+      if (mpSourceCode && mpSourceCode !== 'demo' && mpCurrentEmail && mpCurrentEmail !== mpPayerEmail) {
+        this.uiDialog.error({
+          title: 'Email diferente al de tu cuenta',
+          text: `El email ingresado (${mpPayerEmail}) no corresponde a tu cuenta actual (${mpCurrentEmail}). Para renovar tu cuenta usá ese email. Si querés crear una cuenta nueva, primero cerrá sesión.`
+        });
+        this.isStartingCheckout = false;
+        return;
+      }
       this.membershipPaymentService.createCheckout(
         buildMembershipCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, mpSourceCode !== 'demo' ? mpSourceCode : undefined)
       ).subscribe({
@@ -1015,7 +1025,7 @@ pedirCodigoPorWhatsApp(): void {
       });
     }
 
-    startPayPalCheckout(): void {
+    async startPayPalCheckout(): Promise<void> {
       const validation = validateMembershipCheckoutForm(
         this.purchaseCheckoutForm,
         this.selectedMembershipCountry?.nombre || null
@@ -1033,7 +1043,17 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingPayPal = true;
-      const ppSourceCode = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const ppSourceCode   = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const ppCurrentEmail = (localStorage.getItem('userEmail') || '').trim().toLowerCase();
+      const ppPayerEmail   = (this.purchaseCheckoutForm.payerEmail || '').trim().toLowerCase();
+      if (ppSourceCode && ppSourceCode !== 'demo' && ppCurrentEmail && ppCurrentEmail !== ppPayerEmail) {
+        this.uiDialog.error({
+          title: 'Email diferente al de tu cuenta',
+          text: `El email ingresado (${ppPayerEmail}) no corresponde a tu cuenta actual (${ppCurrentEmail}). Para renovar tu cuenta usá ese email. Si querés crear una cuenta nueva, primero cerrá sesión.`
+        });
+        this.isStartingPayPal = false;
+        return;
+      }
       this.payPalPaymentService.createCheckout(
         buildPayPalCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, ppSourceCode !== 'demo' ? ppSourceCode : undefined)
       ).subscribe({

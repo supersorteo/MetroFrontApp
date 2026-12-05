@@ -421,7 +421,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       .pipe(switchMap(() => this.precioMaterialService.getByPais(this.userData.pais)))
       .subscribe({
         next: data => {
-          this.precios = data;
+          const shouldMask = this.trialMode || this.codeExpired;
+          this.precios = shouldMask ? data.map(p => ({ ...p, precio: 1234 })) : data;
           this.categorias = Array.from(new Set(data.map(p => p.categoriaNombre)))
             .sort((a, b) => a.localeCompare(b, 'es'));
           this.filtrarPrecios();
@@ -567,6 +568,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         this.codeExpired = false;
         this.bannerDismissed = false;
         this.showDashboardReactivateModal = false;
+        this.aplicarFactoresCatalogo();
         // Re-inicializar stores con el nuevo código para que liveQuery (IDB) y HTTP sync
         // apunten al nuevo userCode sin necesitar un refresh de página.
         this.empresaStore.init(ac.code);
@@ -3557,7 +3559,7 @@ obtenerTareas(): void {
 
   private aplicarFactoresCatalogo(): void {
     if (!this.userData?.pais || this.tareasCatalogoBase.length === 0) return;
-    if (this.trialMode) {
+    if (this.trialMode || this.codeExpired) {
       const demo = this.tareasCatalogoBase.map(t => ({ ...t, costo: 1234, totalCost: 1234 }));
       this.tareas = demo;
       this.tareasFiltradas = [...demo];
@@ -5722,11 +5724,13 @@ fetchUserData(): void {
           }
           return;
         }
+        const wasExpired = this.codeExpired;
         this.codeExpired = false;
         if (this.expiryPollInterval) {
           clearInterval(this.expiryPollInterval);
           this.expiryPollInterval = null;
         }
+        if (wasExpired) this.aplicarFactoresCatalogo();
         const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
         const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
