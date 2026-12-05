@@ -172,10 +172,12 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
           localStorage.removeItem('pendingPaymentId');
           this.stopPolling();
           // Auto-login solo si este browser inició el checkout (evita session fixation).
-          // pendingPaymentId se guarda antes del redirect, por lo que sigue presente
-          // al volver, incluso cuando el backend genera un código nuevo (CASO 1).
           if (order.accessCode && pendingId) {
             this.useAccessCode();
+          } else if (!order.accessCode && pendingId) {
+            // CASO 1: renovación in-place. El backend no devuelve el código para evitar
+            // su exposición en la API. Se recarga la sesión con el código ya conocido.
+            this.refreshExistingSession();
           }
         } else if (order.status === 'REJECTED') {
           this.stopPolling();
@@ -254,6 +256,23 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
     const copied = document.execCommand('copy');
     input.remove();
     return copied;
+  }
+
+  refreshExistingSession(): void {
+    const code = localStorage.getItem('userCode');
+    if (!code || code === 'demo') { this.router.navigate(['/dashboard']); return; }
+    this.authService.login(code).subscribe({
+      next: (res) => {
+        this.authService.clearStaleSessionIfNeeded(res.code);
+        localStorage.setItem('userCode', res.code);
+        localStorage.setItem('userEmail', res.email);
+        if (res.sessionToken) localStorage.setItem('sessionToken', res.sessionToken);
+        localStorage.setItem('userData', JSON.stringify(res));
+        localStorage.setItem('trialMode', 'false');
+        this.router.navigate(['/dashboard']);
+      },
+      error: () => { this.router.navigate(['/dashboard']); }
+    });
   }
 
   useAccessCode(): void {
