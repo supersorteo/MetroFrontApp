@@ -171,9 +171,10 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
           const pendingId = localStorage.getItem('pendingPaymentId');
           localStorage.removeItem('pendingPaymentId');
           this.stopPolling();
-          // Auto-login con el nuevo código siempre que el pago esté aprobado.
-          // useAccessCode() tiene guarda interna que evita re-login si el código no cambió.
-          if (order.accessCode) {
+          // Auto-login solo si este browser inició el checkout (evita session fixation).
+          // pendingPaymentId se guarda antes del redirect, por lo que sigue presente
+          // al volver, incluso cuando el backend genera un código nuevo (CASO 1).
+          if (order.accessCode && pendingId) {
             this.useAccessCode();
           }
         } else if (order.status === 'REJECTED') {
