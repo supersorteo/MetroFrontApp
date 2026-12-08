@@ -175,8 +175,8 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
           if (order.accessCode && pendingId) {
             this.useAccessCode();
           } else if (!order.accessCode && pendingId) {
-            // CASO 1: renovación in-place. El backend no devuelve el código para evitar
-            // su exposición en la API. Se recarga la sesión con el código ya conocido.
+            // accessCode null = pago confirmado pero sin código nuevo (edge case o error backend).
+            // Recargar la sesión con el código preexistente en localStorage.
             this.refreshExistingSession();
           }
         } else if (order.status === 'REJECTED') {
@@ -265,6 +265,7 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.authService.clearStaleSessionIfNeeded(res.code);
         localStorage.setItem('userCode', res.code);
+        localStorage.setItem('lastLoginCode', res.code);
         localStorage.setItem('userEmail', res.email);
         if (res.sessionToken) localStorage.setItem('sessionToken', res.sessionToken);
         localStorage.setItem('userData', JSON.stringify(res));
@@ -288,6 +289,7 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.authService.clearStaleSessionIfNeeded(res.code);
         localStorage.setItem('userCode', res.code);
+        localStorage.setItem('lastLoginCode', res.code);
         localStorage.setItem('userEmail', res.email);
         if (res.sessionToken) localStorage.setItem('sessionToken', res.sessionToken);
         localStorage.setItem('userData', JSON.stringify(res));

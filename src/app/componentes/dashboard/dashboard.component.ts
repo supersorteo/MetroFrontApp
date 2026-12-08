@@ -565,6 +565,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         localStorage.setItem('userData', JSON.stringify(userData));
         this.userCode = ac.code;
         this.userData = userData;
+        if (this.expiryPollInterval) {
+          clearInterval(this.expiryPollInterval);
+          this.expiryPollInterval = null;
+        }
         this.codeExpired = false;
         this.bannerDismissed = false;
         this.showDashboardReactivateModal = false;
