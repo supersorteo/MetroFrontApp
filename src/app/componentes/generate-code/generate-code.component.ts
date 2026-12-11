@@ -4,8 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
-declare const Swal: any;
-
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
 import { Admin, AdminMembershipLimits, AdminService } from '../../servicios/admin.service';
@@ -899,19 +897,17 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   cancelarVerificacionAdmin(id: number): void {
-    Swal.fire({
+    this.uiDialog.inputPrompt({
       title: 'Cancelar verificación',
-      text: 'Escribí el motivo de la cancelación (el usuario lo verá en su panel):',
-      input: 'textarea',
-      inputPlaceholder: 'Ej: Documentación incompleta, CUIT no válido...',
-      inputAttributes: { maxlength: '500', 'aria-label': 'Motivo' },
-      showCancelButton: true,
-      confirmButtonText: 'Cancelar verificación',
-      cancelButtonText: 'No, volver',
-      confirmButtonColor: '#dc3545',
-    }).then((result: any) => {
-      if (!result.isConfirmed) return;
-      const reason: string = result.value?.trim() ?? '';
+      text: 'Escribí el motivo. El usuario lo verá en su panel.',
+      placeholder: 'Ej: Documentación incompleta, CUIT no válido...',
+      confirmText: 'Cancelar verificación',
+      cancelText: 'No, volver',
+      tone: 'danger',
+      required: true,
+      maxLength: 500
+    }).then(reason => {
+      if (reason === null) return;
       this.verifService.cancelar(id, reason).subscribe({
         next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Verificación cancelada', text: '' }); },
         error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar.' })
