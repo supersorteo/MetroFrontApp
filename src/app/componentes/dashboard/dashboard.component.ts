@@ -675,28 +675,6 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  cancelarVerificacion(empresa: Empresa, event: Event): void {
-    event.stopPropagation();
-    this.uiDialog.confirm({
-      title: 'Cancelar verificación',
-      text: `¿Cancelar la solicitud de verificación de "${empresa.name}"?`,
-      confirmText: 'Sí, cancelar',
-      cancelText: 'No'
-    }).then(ok => {
-      if (!ok) return;
-      this.verifService.cancelar(empresa.id!).subscribe({
-        next: () => {
-          const idx = this.empresas.findIndex(e => e.id === empresa.id);
-          if (idx >= 0) {
-            this.empresas[idx] = { ...this.empresas[idx], verificacion: { status: 'CANCELLED' } };
-            this.updatePaginatedEmpresas();
-          }
-        },
-        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar la verificación.' })
-      });
-    });
-  }
-
   eliminarVerificacion(empresa: Empresa, event: Event): void {
     event.stopPropagation();
     this.uiDialog.confirm({

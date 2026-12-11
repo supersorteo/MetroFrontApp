@@ -3461,6 +3461,34 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   justify-content: center;
 }
 
+.cliente-card__verif-btn {
+  background: rgba(26, 108, 255, 0.1);
+  border: 1.5px solid rgba(26, 108, 255, 0.3);
+  color: #1a6cff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.2s;
+  cursor: pointer;
+  &:hover {
+    background: rgba(26, 108, 255, 0.2);
+    border-color: #1a6cff;
+  }
+  &--active {
+    background: rgba(34, 197, 94, 0.1);
+    border-color: rgba(34, 197, 94, 0.4);
+    color: #22c55e;
+    &:hover {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: #22c55e;
+    }
+  }
+}
+
 .wa-btn {
   display: inline-flex;
   align-items: center;

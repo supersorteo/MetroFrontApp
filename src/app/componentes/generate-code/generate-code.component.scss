@@ -522,10 +522,12 @@
   &:hover { transform: scale(1.1); }
 }
 
-.ra-btn--copy    { background: rgba(37,99,200,0.1);  color: #1a3a6b; &:hover { background: rgba(37,99,200,0.2); } }
-.ra-btn--delete  { background: rgba(220,38,38,0.1);  color: #dc2626; &:hover { background: rgba(220,38,38,0.2); } }
-.ra-btn--disable { background: rgba(217,119,6,0.1);  color: #b45309; &:hover { background: rgba(217,119,6,0.2); } }
-.ra-btn--enable  { background: rgba(22,163,74,0.1);  color: #15803d; &:hover { background: rgba(22,163,74,0.2); } }
+.ra-btn--copy     { background: rgba(37,99,200,0.1);  color: #1a3a6b; &:hover { background: rgba(37,99,200,0.2); } }
+.ra-btn--delete   { background: rgba(220,38,38,0.1);  color: #dc2626; &:hover { background: rgba(220,38,38,0.2); } }
+.ra-btn--disable  { background: rgba(217,119,6,0.1);  color: #b45309; &:hover { background: rgba(217,119,6,0.2); } }
+.ra-btn--enable   { background: rgba(22,163,74,0.1);  color: #15803d; &:hover { background: rgba(22,163,74,0.2); } }
+.ra-btn--activate { background: rgba(22,163,74,0.1);  color: #15803d; &:hover { background: rgba(22,163,74,0.2); } }
+.ra-btn--cancel   { background: rgba(217,119,6,0.1);  color: #b45309; &:hover { background: rgba(217,119,6,0.2); } }
 
 /* ── Pagination ───────────────────────────────── */
 .admin-pagination {
@@ -1469,6 +1471,17 @@
   }
 }
 
+.limits-btn--verif {
+  border-color: rgba(16,185,129,0.25);
+  background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.06));
+  color: #065f46;
+
+  &:hover {
+    box-shadow: 0 8px 18px rgba(16,185,129,0.18);
+    background: linear-gradient(135deg, rgba(16,185,129,0.18), rgba(16,185,129,0.09));
+  }
+}
+
 .limits-btn__icon {
   width: 1.9rem;
   height: 1.9rem;
@@ -1981,6 +1994,44 @@
   &:disabled {
     opacity: 0.65;
     cursor: wait;
+  }
+}
+
+.verif-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 170px;
+  border: none;
+  border-radius: 11px;
+  padding: 0.72rem 1.2rem;
+  background: linear-gradient(135deg, #0d6b3b, #16a34a);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(22,163,74,0.28);
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(22,163,74,0.36);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 6px 14px rgba(22,163,74,0.22);
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+
+  &__spin {
+    display: inline-block;
+    animation: verif-spin 0.75s linear infinite;
   }
 }
 
@@ -2773,4 +2824,171 @@
     margin: 0;
     align-self: center;
   }
+}
+
+/* ── Verificaciones section ───────────────────── */
+.verif-section__lead {
+  font-size: 0.84rem;
+  color: rgba(15,28,63,0.5);
+  margin: 0.1rem 0 0;
+}
+
+.verif-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 2.2rem 1rem;
+  color: rgba(15,28,63,0.4);
+  font-size: 0.88rem;
+  font-style: italic;
+}
+
+.verif-empty__icon {
+  font-size: 1.5rem;
+  opacity: 0.45;
+}
+
+.verif-empty__spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid rgba(37,99,200,0.2);
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: verif-spin 0.75s linear infinite;
+}
+
+@keyframes verif-spin {
+  to { transform: rotate(360deg); }
+}
+
+.verif-row__empresa {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.verif-row__badge-pending {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: rgba(217,119,6,0.12);
+  color: #92400e;
+  border: 1px solid rgba(217,119,6,0.25);
+  border-radius: 4px;
+  padding: 1px 6px;
+  width: fit-content;
+}
+
+.verif-row__nombre {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f1c3f;
+}
+
+.verif-row__mono {
+  font-family: 'Courier New', monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.5px;
+  color: rgba(15,28,63,0.7);
+}
+
+.verif-row__code {
+  color: rgba(15,28,63,0.45);
+  font-size: 0.78rem;
+}
+
+.verif-row__monto {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #065f46;
+  background: rgba(16,185,129,0.09);
+  border-radius: 6px;
+  padding: 2px 8px;
+  display: inline-block;
+}
+
+.verif-activate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(22,163,74,0.3);
+  }
+
+  &:active { transform: translateY(0); }
+}
+
+.verif-row__badge-active {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: rgba(37,99,235,0.1);
+  color: #1d4ed8;
+  border: 1px solid rgba(37,99,235,0.25);
+  border-radius: 4px;
+  padding: 1px 6px;
+  width: fit-content;
+}
+
+.verif-row__badge-cancelled {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  background: rgba(100,116,139,0.1);
+  color: #475569;
+  border: 1px solid rgba(100,116,139,0.25);
+  border-radius: 4px;
+  padding: 1px 6px;
+  width: fit-content;
+}
+
+.verif-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(100,116,139,0.1);
+  color: #475569;
+  border: 1px solid rgba(100,116,139,0.3);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+  &:hover { background: rgba(100,116,139,0.2); }
+}
+
+.verif-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(220,38,38,0.08);
+  color: #dc2626;
+  border: 1px solid rgba(220,38,38,0.25);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+  &:hover { background: rgba(220,38,38,0.15); }
+}
+
+.limits-modal--verif-precios {
+  max-width: 600px;
 }

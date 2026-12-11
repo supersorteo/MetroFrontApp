@@ -2909,10 +2909,6 @@
                     <!-- PENDING_WHATSAPP -->
                     <div *ngIf="empresa.verificacion?.status === 'PENDING_WHATSAPP'" class="d-flex align-items-center gap-1 flex-wrap">
                       <span class="badge bg-warning text-dark" style="font-size:0.72rem"><i class="bi bi-clock-fill me-1"></i>Pendiente</span>
-                      <button type="button" class="btn btn-xs btn-outline-secondary px-2 py-1"
-                        title="Cancelar verificación" (click)="cancelarVerificacion(empresa, $event)">
-                        <i class="bi bi-x-circle" aria-hidden="true"></i>
-                      </button>
                     </div>
 
                     <!-- ACTIVE -->
@@ -2924,12 +2920,17 @@
                     </div>
 
                     <!-- CANCELLED -->
-                    <div *ngIf="empresa.verificacion?.status === 'CANCELLED'" class="d-flex align-items-center gap-1">
-                      <span class="badge bg-secondary" style="font-size:0.72rem">Cancelada</span>
-                      <button type="button" class="btn btn-xs btn-outline-primary px-2 py-1"
-                        title="Volver a verificar" (click)="abrirVerificacion(empresa, $event)">
-                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                      </button>
+                    <div *ngIf="empresa.verificacion?.status === 'CANCELLED'" class="d-flex flex-column gap-1">
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="badge bg-secondary" style="font-size:0.72rem">Cancelada</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary px-2 py-1"
+                          title="Volver a verificar" (click)="abrirVerificacion(empresa, $event)">
+                          <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                      <small *ngIf="empresa.verificacion?.cancelReason" class="text-muted" style="font-size:0.68rem;line-height:1.3">
+                        {{ empresa.verificacion?.cancelReason }}
+                      </small>
                     </div>
 
                     <div class="d-flex gap-2">

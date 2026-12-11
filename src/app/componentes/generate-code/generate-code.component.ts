@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
+declare const Swal: any;
+
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
 import { Admin, AdminMembershipLimits, AdminService } from '../../servicios/admin.service';
@@ -320,6 +322,12 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       const data = JSON.parse(event.data);
       if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
         this.loadCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('verificacion-solicitada', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.cargarVerificacionesPendientes();
       }
     });
     this.adminEventSource.onerror = () => {
@@ -891,10 +899,21 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   cancelarVerificacionAdmin(id: number): void {
-    this.uiDialog.confirm({ title: '¿Cancelar verificación?', text: 'Se marcará como CANCELADA.', confirmText: 'Cancelar verificación', cancelText: 'No' }).then(ok => {
-      if (!ok) return;
-      this.verifService.cancelar(id).subscribe({
-        next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Cancelada', text: '' }); },
+    Swal.fire({
+      title: 'Cancelar verificación',
+      text: 'Escribí el motivo de la cancelación (el usuario lo verá en su panel):',
+      input: 'textarea',
+      inputPlaceholder: 'Ej: Documentación incompleta, CUIT no válido...',
+      inputAttributes: { maxlength: '500', 'aria-label': 'Motivo' },
+      showCancelButton: true,
+      confirmButtonText: 'Cancelar verificación',
+      cancelButtonText: 'No, volver',
+      confirmButtonColor: '#dc3545',
+    }).then((result: any) => {
+      if (!result.isConfirmed) return;
+      const reason: string = result.value?.trim() ?? '';
+      this.verifService.cancelar(id, reason).subscribe({
+        next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Verificación cancelada', text: '' }); },
         error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar.' })
       });
     });

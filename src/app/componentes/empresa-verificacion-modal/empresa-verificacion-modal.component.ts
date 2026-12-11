@@ -30,6 +30,7 @@ export interface EmpresaVerificacion {
   startsAt?: string;
   expiresAt?: string;
   createdAt?: string;
+  cancelReason?: string | null;
 }
 
 export interface EmpresaVerifDatosActualizados {
@@ -228,8 +229,7 @@ export class EmpresaVerificacionModalComponent implements OnInit {
 
     this.loading = true;
     this.http.post(`${APP_API_URL}/empresa-verificacion/${this.empresa.id}/iniciar`, {
-      planMonths: this.selectedPlan,
-      pais: this.pais
+      planMonths: this.selectedPlan
     }).subscribe({
       next: (ev: any) => {
         this.loading = false;

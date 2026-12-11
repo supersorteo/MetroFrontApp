@@ -733,7 +733,7 @@
               <th>Empresa</th>
               <th>CUIT / RUT</th>
               <th>Plan</th>
-              <th>Monto USD</th>
+              <th>Precio</th>
               <th>Fecha solicitud</th>
               <th>Vencimiento</th>
               <th>Acciones</th>
@@ -756,30 +756,31 @@
                 </span>
               </td>
               <td>
-                <span class="verif-row__monto">USD {{ v.amountUsd | number:'1.2-2' }}</span>
+                <span class="verif-row__monto">
+                  {{ v.precioLocal != null ? (v.precioLocal | number:'1.0-0') + ' ' + v.moneda : 'USD ' + (v.amountUsd | number:'1.2-2') }}
+                </span>
               </td>
               <td class="td--date">{{ v.createdAt | date:'dd/MM/yy HH:mm' }}</td>
               <td class="td--date">{{ v.expiresAt ? (v.expiresAt | date:'dd/MM/yy') : '—' }}</td>
               <td>
-                <div class="d-flex gap-1 flex-wrap">
-                  <button class="verif-activate-btn" *ngIf="v.status === 'PENDING_WHATSAPP'" (click)="activarVerificacion(v.id)">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16">
+                <div class="row-actions">
+                  <button class="ra-btn ra-btn--activate" *ngIf="v.status === 'PENDING_WHATSAPP'"
+                    title="Activar verificación" (click)="activarVerificacion(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
                       <path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z"/>
                     </svg>
-                    Activar
                   </button>
-                  <button class="verif-cancel-btn" *ngIf="v.status === 'PENDING_WHATSAPP' || v.status === 'ACTIVE'" (click)="cancelarVerificacionAdmin(v.id)">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" fill="currentColor" viewBox="0 0 16 16">
+                  <button class="ra-btn ra-btn--cancel" *ngIf="v.status === 'PENDING_WHATSAPP' || v.status === 'ACTIVE'"
+                    title="Cancelar verificación" (click)="cancelarVerificacionAdmin(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
                       <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708"/>
                     </svg>
-                    Cancelar
                   </button>
-                  <button class="verif-delete-btn" (click)="eliminarVerificacionAdmin(v.id)">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" fill="currentColor" viewBox="0 0 16 16">
+                  <button class="ra-btn ra-btn--delete" title="Eliminar verificación" (click)="eliminarVerificacionAdmin(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="currentColor" viewBox="0 0 16 16">
                       <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
                       <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
                     </svg>
-                    Eliminar
                   </button>
                 </div>
               </td>

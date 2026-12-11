@@ -10,9 +10,12 @@ export interface VerificacionAdminDto {
   cuilCuit: string;
   planMonths: number;
   amountUsd: number;
+  precioLocal?: number | null;
+  moneda?: string | null;
   createdAt: string;
   expiresAt?: string | null;
   status: string;
+  cancelReason?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -20,25 +23,33 @@ export class EmpresaVerificacionService {
 
   constructor(private http: HttpClient) {}
 
-  /** Todas las verificaciones de un pais (panel admin) */
+  /** Todas las verificaciones (panel admin) */
   getAll(): Observable<VerificacionAdminDto[]> {
     return this.http.get<VerificacionAdminDto[]>(`${API_BASE_URL}/admin-panel/verificaciones`);
   }
 
-  /** Solo las pendientes (compatibilidad) */
+  /** Solo las pendientes (retrocompatibilidad) */
   getPendientes(): Observable<VerificacionAdminDto[]> {
     return this.http.get<VerificacionAdminDto[]>(`${API_BASE_URL}/admin-panel/verificaciones-pendientes`);
   }
 
+  /** Admin: activar verificación pendiente */
   activar(id: number): Observable<any> {
-    return this.http.post(`${APP_API_URL}/empresa-verificacion/${id}/activar`, {});
+    return this.http.post(`${API_BASE_URL}/admin-panel/verificaciones/${id}/activar`, {});
   }
 
-  cancelar(id: number): Observable<any> {
-    return this.http.put(`${APP_API_URL}/empresa-verificacion/${id}/cancelar`, {});
+  /** Admin: cancelar con motivo */
+  cancelar(id: number, reason: string): Observable<any> {
+    return this.http.put(`${API_BASE_URL}/admin-panel/verificaciones/${id}/cancelar`, { reason });
   }
 
+  /** Admin: eliminar registro */
   eliminar(id: number): Observable<void> {
-    return this.http.delete<void>(`${APP_API_URL}/empresa-verificacion/${id}`);
+    return this.http.delete<void>(`${API_BASE_URL}/admin-panel/verificaciones/${id}`);
+  }
+
+  /** Usuario: iniciar solicitud (pais se deriva server-side) */
+  iniciar(empresaId: number, planMonths: number): Observable<any> {
+    return this.http.post(`${APP_API_URL}/empresa-verificacion/${empresaId}/iniciar`, { planMonths });
   }
 }
