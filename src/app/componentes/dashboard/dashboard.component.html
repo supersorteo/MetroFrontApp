@@ -916,6 +916,8 @@
   (whatsapp)="onMembershipWhatsApp($event)">
 </app-membership-modal>
 
+<app-empresa-verificacion-modal></app-empresa-verificacion-modal>
+
 <div class="modal fade qr-modal" id="qrModal" tabindex="-1" aria-hidden="true">
 
   <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -2893,17 +2895,54 @@
                     </span>
                   </p>
 
-                  <div class="d-flex justify-content-end gap-2 mt-3 cliente-card__actions">
+                  <div class="d-flex justify-content-between align-items-center mt-3 cliente-card__actions">
 
-                    <button class="btn btn-danger btn-xs px-3 py-1 cliente-card__action" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); empresa.id && solicitarConfirmacionEliminarEmpresa(empresa.id)"><i class="bi bi-trash3-fill" aria-hidden="true"></i></button>
-
-                    <button class="btn btn-success btn-xs px-3 py-1 cliente-card__action" title="Editar" aria-label="Editar" *ngIf="empresa.id !== undefined" (click)="$event.stopPropagation(); editarEmpresa(empresa.id)"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
-
-                    <button type="button" class="btn btn-outline-secondary btn-xs px-3 py-1 cliente-card__action cliente-card__palette-action"
-                      title="Personalizar colores" aria-label="Personalizar colores"
-                      (click)="abrirPaletaDesdeEmpresa(empresa, $event)">
-                      <i class="bi bi-palette-fill" aria-hidden="true"></i>
+                    <!-- Sin verificacion: botón Verificar -->
+                    <button type="button"
+                      class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__verif-btn"
+                      *ngIf="empresa.id !== undefined && !empresa.verificacion?.status"
+                      (click)="abrirVerificacion(empresa, $event)">
+                      <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                      <span class="ms-1">Verificar</span>
                     </button>
+
+                    <!-- PENDING_WHATSAPP -->
+                    <div *ngIf="empresa.verificacion?.status === 'PENDING_WHATSAPP'" class="d-flex align-items-center gap-1 flex-wrap">
+                      <span class="badge bg-warning text-dark" style="font-size:0.72rem"><i class="bi bi-clock-fill me-1"></i>Pendiente</span>
+                      <button type="button" class="btn btn-xs btn-outline-secondary px-2 py-1"
+                        title="Cancelar verificación" (click)="cancelarVerificacion(empresa, $event)">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                      </button>
+                    </div>
+
+                    <!-- ACTIVE -->
+                    <div *ngIf="empresa.verificacion?.status === 'ACTIVE'" class="d-flex align-items-center gap-1">
+                      <span class="d-flex align-items-center gap-1" style="color:#16a34a;font-size:0.82rem;font-weight:600">
+                        <img src="assets/badge-verificado.svg" width="16" height="16" alt="Verificada">
+                        Verificada
+                      </span>
+                    </div>
+
+                    <!-- CANCELLED -->
+                    <div *ngIf="empresa.verificacion?.status === 'CANCELLED'" class="d-flex align-items-center gap-1">
+                      <span class="badge bg-secondary" style="font-size:0.72rem">Cancelada</span>
+                      <button type="button" class="btn btn-xs btn-outline-primary px-2 py-1"
+                        title="Volver a verificar" (click)="abrirVerificacion(empresa, $event)">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                      </button>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-danger btn-xs px-3 py-1 cliente-card__action" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); empresa.id && solicitarConfirmacionEliminarEmpresa(empresa.id)"><i class="bi bi-trash3-fill" aria-hidden="true"></i></button>
+
+                      <button class="btn btn-success btn-xs px-3 py-1 cliente-card__action" title="Editar" aria-label="Editar" *ngIf="empresa.id !== undefined" (click)="$event.stopPropagation(); editarEmpresa(empresa.id)"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
+
+                      <button type="button" class="btn btn-outline-secondary btn-xs px-3 py-1 cliente-card__action cliente-card__palette-action"
+                        title="Personalizar colores" aria-label="Personalizar colores"
+                        (click)="abrirPaletaDesdeEmpresa(empresa, $event)">
+                        <i class="bi bi-palette-fill" aria-hidden="true"></i>
+                      </button>
+                    </div>
 
                   </div>
 

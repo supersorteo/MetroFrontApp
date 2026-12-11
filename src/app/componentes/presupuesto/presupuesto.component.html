@@ -68,6 +68,10 @@
 
         <div class="company-name-row">
           <h2 class="font-weight-bold" [style.color]="empresa.primaryColor">{{ empresa.name }}</h2>
+          <div *ngIf="empresa.verificacion?.status === 'ACTIVE'" style="display:flex;align-items:center;gap:5px;margin-top:2px">
+            <img src="assets/badge-verificado.svg" width="18" height="18" alt="Verificada" style="vertical-align:middle">
+            <span style="color:#16a34a;font-size:0.78rem;font-weight:600;letter-spacing:.02em">Empresa Verificada</span>
+          </div>
         </div>
 
         <div class="row">

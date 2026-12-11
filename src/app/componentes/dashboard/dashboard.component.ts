@@ -43,6 +43,8 @@ import {
   MembershipModalComponent,
   MembershipWhatsAppSelection
 } from '../membership-modal/membership-modal.component';
+import { EmpresaVerificacionModalComponent, EmpresaVerifData, EmpresaVerifDatosActualizados, EmpresaVerificacion } from '../empresa-verificacion-modal/empresa-verificacion-modal.component';
+import { EmpresaVerificacionService } from '../../servicios/empresa-verificacion.service';
 
 
 declare var bootstrap: any;
@@ -121,6 +123,7 @@ function cleanupBootstrapModals(): void {
     PresupuestosGuardadosComponent,
     TerminosCondicionesComponent,
     MembershipModalComponent,
+    EmpresaVerificacionModalComponent,
     AssetUrlPipe
   ],
   templateUrl: './dashboard.component.html',
@@ -502,6 +505,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   @ViewChild(MembershipModalComponent) private membershipModal?: MembershipModalComponent;
+  @ViewChild(EmpresaVerificacionModalComponent) private verificacionModal?: EmpresaVerificacionModalComponent;
 
   abrirModalPlanes(): void {
     this.membershipModal?.open();
@@ -614,6 +618,106 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.route.navigate([`/editar-empresa`, id]);
   }
 
+  abrirVerificacion(empresa: Empresa, event: Event): void {
+    event.stopPropagation();
+    if (!this.verificacionModal) return;
+    this.verificacionModal.empresa = {
+      id: empresa.id!,
+      name: empresa.name,
+      phone: empresa.phone,
+      email: empresa.email,
+      logoUrl: empresa.logoUrl,
+      cuilCuit: empresa.cuilCuit,
+      pais: localStorage.getItem('demoPais') || 'Argentina',
+      slug: empresa.slug
+    };
+    this.verificacionModal.datosActualizados.subscribe((payload: EmpresaVerifDatosActualizados) => {
+      this.onVerifDatosActualizados(payload, empresa);
+    });
+    this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number }) => {
+      this.onVerifCheckout(sel);
+    });
+    this.verificacionModal.verificacionIniciada.subscribe((ev: EmpresaVerificacion) => {
+      this.onVerifIniciada(ev, empresa);
+    });
+    // Cerrar listaEmpresasModal antes de abrir verifModal para evitar
+    // el problema de modales Bootstrap apilados que interceptan clicks
+    const listaEl = document.getElementById('listaEmpresasModal');
+    if (listaEl?.classList.contains('show')) {
+      bootstrap.Modal.getInstance(listaEl)?.hide();
+      setTimeout(() => this.verificacionModal!.open(), 350);
+    } else {
+      this.verificacionModal.open();
+    }
+  }
+
+  onVerifDatosActualizados(payload: EmpresaVerifDatosActualizados, empresaRef: Empresa): void {
+    const updated: Empresa = {
+      ...empresaRef,
+      cuilCuit: payload.cuilCuit ?? empresaRef.cuilCuit,
+      logoUrl:  payload.logoUrl  ?? empresaRef.logoUrl,
+    };
+    this.empresaService.updateEmpresa(empresaRef.id!, updated).subscribe({
+      error: () => {}
+    });
+  }
+
+  onVerifCheckout(_sel: { empresaId: number; planMonths: number }): void {
+    // Pago online de verificación — disponible cuando el endpoint /empresa-verificacion/checkout esté listo
+    alert('El pago en línea para verificación estará disponible próximamente.');
+  }
+
+  onVerifIniciada(_ev: EmpresaVerificacion, empresaRef: Empresa): void {
+    const idx = this.empresas.findIndex(e => e.id === empresaRef.id);
+    if (idx >= 0) {
+      this.empresas[idx] = { ...this.empresas[idx], verificacion: { status: 'PENDING_WHATSAPP' } };
+      this.updatePaginatedEmpresas();
+    }
+  }
+
+  cancelarVerificacion(empresa: Empresa, event: Event): void {
+    event.stopPropagation();
+    this.uiDialog.confirm({
+      title: 'Cancelar verificación',
+      text: `¿Cancelar la solicitud de verificación de "${empresa.name}"?`,
+      confirmText: 'Sí, cancelar',
+      cancelText: 'No'
+    }).then(ok => {
+      if (!ok) return;
+      this.verifService.cancelar(empresa.id!).subscribe({
+        next: () => {
+          const idx = this.empresas.findIndex(e => e.id === empresa.id);
+          if (idx >= 0) {
+            this.empresas[idx] = { ...this.empresas[idx], verificacion: { status: 'CANCELLED' } };
+            this.updatePaginatedEmpresas();
+          }
+        },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar la verificación.' })
+      });
+    });
+  }
+
+  eliminarVerificacion(empresa: Empresa, event: Event): void {
+    event.stopPropagation();
+    this.uiDialog.confirm({
+      title: 'Eliminar verificación',
+      text: `¿Eliminar la verificación de "${empresa.name}"? La empresa no se elimina.`,
+      confirmText: 'Sí, eliminar',
+      cancelText: 'No'
+    }).then(ok => {
+      if (!ok) return;
+      this.verifService.eliminar(empresa.id!).subscribe({
+        next: () => {
+          const idx = this.empresas.findIndex(e => e.id === empresa.id);
+          if (idx >= 0) {
+            this.empresas[idx] = { ...this.empresas[idx], verificacion: null };
+            this.updatePaginatedEmpresas();
+          }
+        },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo eliminar la verificación.' })
+      });
+    });
+  }
 
   isSavingClient = false;
   private reabrirEmpresaModal = false;
@@ -1273,7 +1377,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     private budgetService: BudgetService,
     private activatedRoute: ActivatedRoute,
     private precioMaterialService: PrecioMaterialService,
-    private adminService: AdminService
+    private adminService: AdminService,
+    private verifService: EmpresaVerificacionService
   ) {
     // Sync empresas IDB → lista local + paginación
     effect(() => {

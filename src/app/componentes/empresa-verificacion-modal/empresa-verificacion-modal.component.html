@@ -1,0 +1,275 @@
+<div #verifModal class="modal fade" id="verifModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content verif-modal">
+
+      <!-- HEADER -->
+      <div class="verif-modal__header">
+        <div class="verif-modal__header-left">
+          <div class="verif-modal__badge">
+            <i class="bi bi-patch-check-fill"></i>
+          </div>
+          <div>
+            <h2 class="verif-modal__title">Verificar Empresa</h2>
+            <p class="verif-modal__subtitle">Obtén el sello de empresa verificada MetroApp</p>
+          </div>
+        </div>
+        <button type="button" class="verif-modal__close" data-bs-dismiss="modal" aria-label="Cerrar">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- STEP INDICATOR -->
+      <div class="verif-modal__steps">
+        <div class="verif-modal__step"
+          [class.verif-modal__step--active]="step === 1"
+          [class.verif-modal__step--done]="step > 1">
+          <span class="verif-modal__step-num">{{ step > 1 ? '✓' : '1' }}</span>
+          <span class="verif-modal__step-label">Datos</span>
+        </div>
+        <div class="verif-modal__step-line" [class.verif-modal__step-line--done]="step > 1"></div>
+        <div class="verif-modal__step"
+          [class.verif-modal__step--active]="step === 2"
+          [class.verif-modal__step--done]="step > 2">
+          <span class="verif-modal__step-num">{{ step > 2 ? '✓' : '2' }}</span>
+          <span class="verif-modal__step-label">Plan</span>
+        </div>
+        <div class="verif-modal__step-line" [class.verif-modal__step-line--done]="step > 2"></div>
+        <div class="verif-modal__step" [class.verif-modal__step--active]="step === 3">
+          <span class="verif-modal__step-num">3</span>
+          <span class="verif-modal__step-label">Pago</span>
+        </div>
+      </div>
+
+      <!-- STEP 1: DATOS DE LA EMPRESA -->
+      <div class="verif-modal__body" *ngIf="step === 1">
+        <h3 class="verif-modal__section-title">Datos de la empresa</h3>
+        <p class="verif-modal__section-desc">
+          Revisá que la información sea correcta. Los campos con datos faltantes deben completarse para continuar.
+        </p>
+
+        <div class="verif-modal__form verif-modal__form--grid" *ngIf="empresa">
+
+          <!-- Nombre — siempre readonly -->
+          <div class="verif-modal__field">
+            <label class="verif-modal__label">
+              Nombre de la empresa <span class="verif-modal__required">*</span>
+            </label>
+            <div class="verif-modal__readonly verif-modal__readonly--ok">
+              <i class="bi bi-check-circle-fill verif-modal__field-icon verif-modal__field-icon--ok"></i>
+              <span>{{ empresa.name }}</span>
+            </div>
+          </div>
+
+          <!-- Email — readonly si existe -->
+          <div class="verif-modal__field">
+            <label class="verif-modal__label">
+              Email <span class="verif-modal__required">*</span>
+            </label>
+            <div class="verif-modal__readonly verif-modal__readonly--ok" *ngIf="empresa.email?.trim()">
+              <i class="bi bi-check-circle-fill verif-modal__field-icon verif-modal__field-icon--ok"></i>
+              <span>{{ empresa.email }}</span>
+            </div>
+            <div class="verif-modal__readonly verif-modal__readonly--err" *ngIf="!empresa.email?.trim()">
+              <i class="bi bi-x-circle-fill verif-modal__field-icon verif-modal__field-icon--err"></i>
+              <span>Sin email — editá desde "Editar empresa"</span>
+            </div>
+          </div>
+
+          <!-- Teléfono — siempre readonly -->
+          <div class="verif-modal__field">
+            <label class="verif-modal__label">
+              Teléfono <span class="verif-modal__required">*</span>
+            </label>
+            <div class="verif-modal__readonly"
+              [class.verif-modal__readonly--ok]="empresa.phone?.trim()"
+              [class.verif-modal__readonly--err]="!empresa.phone?.trim()">
+              <i class="bi verif-modal__field-icon"
+                [class.bi-check-circle-fill]="empresa.phone?.trim()"
+                [class.verif-modal__field-icon--ok]="empresa.phone?.trim()"
+                [class.bi-x-circle-fill]="!empresa.phone?.trim()"
+                [class.verif-modal__field-icon--err]="!empresa.phone?.trim()"></i>
+              <span>{{ empresa.phone || 'Sin teléfono registrado' }}</span>
+            </div>
+            <span class="verif-modal__hint" *ngIf="!empresa.phone?.trim()">
+              <i class="bi bi-info-circle me-1"></i>Editá desde "Editar empresa"
+            </span>
+          </div>
+
+          <!-- CUIT/RUT — readonly si válido, editable si falta/inválido -->
+          <div class="verif-modal__field">
+            <label class="verif-modal__label">
+              CUIT / RUT <span class="verif-modal__required">*</span>
+            </label>
+
+            <!-- Readonly: CUIT original válido -->
+            <div class="verif-modal__readonly verif-modal__readonly--ok" *ngIf="cuitOriginalValido">
+              <i class="bi bi-check-circle-fill verif-modal__field-icon verif-modal__field-icon--ok"></i>
+              <span>{{ empresa.cuilCuit }}</span>
+            </div>
+
+            <!-- Editable: falta o es inválido -->
+            <div *ngIf="!cuitOriginalValido">
+              <div class="verif-modal__input-wrap" [class.verif-modal__input-wrap--err]="cuitEditError">
+                <i class="bi bi-card-text verif-modal__input-icon"></i>
+                <input
+                  type="text"
+                  class="verif-modal__input"
+                  placeholder="Ej: 30-50001091-9"
+                  [(ngModel)]="cuitEdit"
+                  (input)="onCuitEditInput()"
+                  (blur)="onCuitEditBlur()"
+                  maxlength="13"
+                  autocomplete="off">
+                <i class="bi bi-check-circle-fill verif-modal__input-status verif-modal__input-status--ok"
+                   *ngIf="!cuitEditError && cuitEdit.trim()"></i>
+              </div>
+              <span class="verif-modal__error" *ngIf="cuitEditError">
+                <i class="bi bi-exclamation-circle me-1"></i>{{ cuitEditError }}
+              </span>
+              <span class="verif-modal__hint" *ngIf="empresa.cuilCuit?.trim() && !cuitOriginalValido">
+                <i class="bi bi-exclamation-triangle me-1"></i>CUIT registrado ({{ empresa.cuilCuit }}) inválido.
+              </span>
+            </div>
+          </div>
+
+          <!-- Logo — full width, readonly si existe, input URL si no -->
+          <div class="verif-modal__field verif-modal__field--full">
+            <label class="verif-modal__label">
+              Logo <span class="verif-modal__optional">(opcional pero recomendado)</span>
+            </label>
+
+            <!-- Tiene logo -->
+            <div class="verif-modal__readonly verif-modal__readonly--ok verif-modal__readonly--logo" *ngIf="logoEfectivo">
+              <img [src]="logoEfectivo" alt="Logo" class="verif-modal__logo-thumb">
+              <div>
+                <i class="bi bi-check-circle-fill verif-modal__field-icon verif-modal__field-icon--ok"></i>
+                <span class="ms-1">Logo cargado</span>
+              </div>
+            </div>
+
+            <!-- Sin logo -->
+            <div *ngIf="!logoEfectivo">
+              <div class="verif-modal__input-wrap" [class.verif-modal__input-wrap--warn]="true">
+                <i class="bi bi-image verif-modal__input-icon"></i>
+                <input
+                  type="url"
+                  class="verif-modal__input"
+                  placeholder="URL del logo (https://...)"
+                  [(ngModel)]="logoEdit">
+              </div>
+              <span class="verif-modal__hint">
+                <i class="bi bi-info-circle me-1"></i>El logo aparece en tu sello de verificación y perfil público.
+              </span>
+            </div>
+          </div>
+
+        </div><!-- /verif-modal__form -->
+      </div><!-- /step 1 body -->
+
+      <!-- STEP 2: SELECCIÓN DE PLAN -->
+      <div class="verif-modal__body" *ngIf="step === 2">
+        <h3 class="verif-modal__section-title">Elegí tu plan de verificación</h3>
+        <p class="verif-modal__section-desc">La verificación confirma que tu empresa es real y confiable para tus clientes.</p>
+
+        <div class="verif-modal__plans">
+          <button
+            *ngFor="let plan of pricesList; trackBy: trackByPlanMonths"
+            type="button"
+            class="verif-modal__plan-card"
+            [class.verif-modal__plan-card--selected]="selectedPlan === plan.months"
+            [class.verif-modal__plan-card--featured]="plan.months === 12"
+            (click)="seleccionarPlan(plan.months)">
+            <div class="verif-modal__plan-badge" *ngIf="plan.months === 12">MÁS POPULAR</div>
+            <div class="verif-modal__plan-saving" *ngIf="plan.saving > 0">Ahorrás {{ plan.saving }}%</div>
+            <div class="verif-modal__plan-months">{{ plan.months }} <small>meses</small></div>
+            <div class="verif-modal__plan-price">USD {{ plan.usd }}</div>
+            <div class="verif-modal__plan-per">≈ USD {{ (plan.usd / plan.months).toFixed(2) }}/mes</div>
+            <div class="verif-modal__plan-check" *ngIf="selectedPlan === plan.months">
+              <i class="bi bi-check2-circle"></i> Seleccionado
+            </div>
+          </button>
+        </div>
+
+        <ul class="verif-modal__benefits-list">
+          <li><i class="bi bi-patch-check-fill"></i> Sello "Empresa Verificada" en tus presupuestos</li>
+          <li><i class="bi bi-globe2"></i> Perfil público en MetroApp con tu información</li>
+          <li><i class="bi bi-whatsapp"></i> Botón de contacto directo en tu perfil</li>
+          <li><i class="bi bi-shield-check"></i> Mayor confianza para tus clientes</li>
+        </ul>
+      </div>
+
+      <!-- STEP 3: MÉTODO DE PAGO -->
+      <div class="verif-modal__body" *ngIf="step === 3">
+        <h3 class="verif-modal__section-title">¿Cómo querés pagar?</h3>
+        <div class="verif-modal__pay-summary">
+          <span class="verif-modal__pay-empresa">{{ empresa?.name }}</span>
+          <span class="verif-modal__pay-pill">{{ selectedPlan }} meses · USD {{ selectedPlanPrice }}</span>
+        </div>
+
+        <div class="verif-modal__payment-options">
+
+          <!-- Pagar en línea -->
+          <button class="verif-modal__pay-card" (click)="pagarEnLinea()" [disabled]="loading">
+            <div class="verif-modal__pay-icon">
+              <i class="bi bi-credit-card-2-front-fill"></i>
+            </div>
+            <h4 class="verif-modal__pay-title">Pagar en línea</h4>
+            <div class="verif-modal__pay-badges verif-modal__pay-badges--online">
+              <span><i class="bi bi-credit-card me-1"></i>Mercado Pago</span>
+              <span><i class="bi bi-paypal me-1"></i>PayPal</span>
+            </div>
+            <span class="verif-modal__pay-cta">Ir al checkout <i class="bi bi-arrow-right-circle-fill ms-1"></i></span>
+          </button>
+
+          <!-- Pagar por WhatsApp -->
+          <button class="verif-modal__pay-card verif-modal__pay-card--ws" (click)="pagarPorWhatsApp()" [disabled]="loading">
+            <div class="verif-modal__pay-icon">
+              <i class="bi bi-whatsapp"></i>
+            </div>
+            <h4 class="verif-modal__pay-title">Pagar por Transferencia</h4>
+            <div class="verif-modal__pay-badges verif-modal__pay-badges--ws">
+              <span><i class="bi bi-cash-coin me-1"></i>Efectivo</span>
+              <span><i class="bi bi-chat-dots-fill me-1"></i>Activación manual</span>
+            </div>
+            <span class="verif-modal__pay-cta verif-modal__pay-cta--ws">
+              Contactar por WhatsApp <i class="bi bi-arrow-right-circle-fill ms-1"></i>
+            </span>
+          </button>
+
+        </div>
+
+        <div class="verif-modal__info-box verif-modal__info-box--blue">
+          <i class="bi bi-info-circle-fill"></i>
+          <span>Al pagar por transferencia, un administrador activará tu verificación manualmente en 24-48hs hábiles.</span>
+        </div>
+      </div>
+
+      <!-- FOOTER -->
+      <div class="verif-modal__footer">
+        <button type="button" class="verif-modal__btn verif-modal__btn--ghost"
+          *ngIf="step > 1" (click)="volver()" [disabled]="loading || savingData">
+          <i class="bi bi-arrow-left me-1"></i> Volver
+        </button>
+        <div class="verif-modal__footer-spacer"></div>
+
+        <!-- Step 1: Continuar -->
+        <button type="button" class="verif-modal__btn verif-modal__btn--primary"
+          *ngIf="step === 1"
+          [disabled]="!canProceed || savingData"
+          (click)="siguientePaso()">
+          <span *ngIf="!savingData">Continuar <i class="bi bi-arrow-right ms-1"></i></span>
+          <span *ngIf="savingData"><i class="bi bi-arrow-repeat verif-modal__spin me-1"></i>Guardando...</span>
+        </button>
+
+        <!-- Step 2: Continuar al pago -->
+        <button type="button" class="verif-modal__btn verif-modal__btn--primary"
+          *ngIf="step === 2"
+          [disabled]="!selectedPlan"
+          (click)="siguientePaso()">
+          Continuar al pago <i class="bi bi-arrow-right ms-1"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

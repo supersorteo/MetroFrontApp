@@ -66,15 +66,17 @@
           </h2>
           <p class="limits-section__lead">Controla cuántas empresas y clientes puede crear cada tipo de plan.</p>
         </div>
-        <button class="limits-btn" type="button" (click)="openLimitsPanel()">
-          <span class="limits-btn__icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16">
-              <path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872z"/>
-              <path d="M8 10.93a2.93 2.93 0 1 1 0-5.86 2.93 2.93 0 0 1 0 5.86"/>
-            </svg>
-          </span>
-          Editar límites
-        </button>
+        <div class="d-flex gap-2">
+          <button class="limits-btn" type="button" (click)="openLimitsPanel()">
+            <span class="limits-btn__icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872z"/>
+                <path d="M8 10.93a2.93 2.93 0 1 1 0-5.86 2.93 2.93 0 0 1 0 5.86"/>
+              </svg>
+            </span>
+            Editar límites
+          </button>
+        </div>
       </div>
 
       <div class="limits-grid" *ngIf="membershipLimits as limits">
@@ -683,6 +685,110 @@
       </div>
     </div>
 
+    <!-- ── Verificaciones de empresas ──────────────── -->
+    <div class="admin-table-section verif-section" id="sec-verificaciones">
+      <div class="admin-table-header">
+        <div>
+          <h2 class="admin-section-title">
+            Verificaciones
+            <span class="admin-section-title__count" *ngIf="verificacionesPendientes.length > 0">
+              {{ verificacionesPendientes.length }} pendiente{{ verificacionesPendientes.length !== 1 ? 's' : '' }}
+            </span>
+          </h2>
+          <p class="verif-section__lead">Verificaciones de empresas para {{ admin.pais | titlecase }}.</p>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+          <button class="limits-btn" type="button" (click)="cargarVerificacionesPendientes()" [disabled]="verificacionesLoading" title="Actualizar lista">
+            <span class="limits-btn__icon" style="font-size:1rem">⟳</span>
+            Actualizar
+          </button>
+          <button class="limits-btn limits-btn--verif" type="button" (click)="abrirVerifPreciosModal()">
+            <span class="limits-btn__icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm2.5 1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zM1 7.5v1A1.5 1.5 0 0 0 2.5 10h11A1.5 1.5 0 0 0 15 8.5v-1A1.5 1.5 0 0 0 13.5 6h-11A1.5 1.5 0 0 0 1 7.5M8 9.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2"/>
+              </svg>
+            </span>
+            Precios
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div class="verif-empty" *ngIf="verificacionesLoading">
+        <span class="verif-empty__spinner"></span>
+        <span>Cargando verificaciones...</span>
+      </div>
+
+      <!-- Empty -->
+      <div class="verif-empty" *ngIf="!verificacionesLoading && verificacionesPendientes.length === 0">
+        <span class="verif-empty__icon">⊛</span>
+        <span>Sin verificaciones en {{ admin.pais | titlecase }}</span>
+      </div>
+
+      <!-- Table -->
+      <div class="admin-table-wrap" *ngIf="!verificacionesLoading && verificacionesPendientes.length > 0">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>CUIT / RUT</th>
+              <th>Plan</th>
+              <th>Monto USD</th>
+              <th>Fecha solicitud</th>
+              <th>Vencimiento</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let v of verificacionesPendientes">
+              <td>
+                <div class="verif-row__empresa">
+                  <span class="verif-row__badge-pending" *ngIf="v.status === 'PENDING_WHATSAPP'">PENDIENTE</span>
+                  <span class="verif-row__badge-active" *ngIf="v.status === 'ACTIVE'">ACTIVA</span>
+                  <span class="verif-row__badge-cancelled" *ngIf="v.status === 'CANCELLED'">CANCELADA</span>
+                  <strong class="verif-row__nombre">{{ v.empresaNombre || '—' }}</strong>
+                </div>
+              </td>
+              <td class="verif-row__mono">{{ v.cuilCuit || '—' }}</td>
+              <td>
+                <span class="tipo-badge" [class.tipo-badge--3]="v.planMonths===3" [class.tipo-badge--6]="v.planMonths===6" [class.tipo-badge--12]="v.planMonths===12">
+                  {{ v.planMonths }} meses
+                </span>
+              </td>
+              <td>
+                <span class="verif-row__monto">USD {{ v.amountUsd | number:'1.2-2' }}</span>
+              </td>
+              <td class="td--date">{{ v.createdAt | date:'dd/MM/yy HH:mm' }}</td>
+              <td class="td--date">{{ v.expiresAt ? (v.expiresAt | date:'dd/MM/yy') : '—' }}</td>
+              <td>
+                <div class="d-flex gap-1 flex-wrap">
+                  <button class="verif-activate-btn" *ngIf="v.status === 'PENDING_WHATSAPP'" (click)="activarVerificacion(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16">
+                      <path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z"/>
+                    </svg>
+                    Activar
+                  </button>
+                  <button class="verif-cancel-btn" *ngIf="v.status === 'PENDING_WHATSAPP' || v.status === 'ACTIVE'" (click)="cancelarVerificacionAdmin(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" fill="currentColor" viewBox="0 0 16 16">
+                      <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708"/>
+                    </svg>
+                    Cancelar
+                  </button>
+                  <button class="verif-delete-btn" (click)="eliminarVerificacionAdmin(v.id)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" fill="currentColor" viewBox="0 0 16 16">
+                      <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                      <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                    </svg>
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- ── Gestión de Tareas ───────────────────────── -->
     <div class="admin-table-section at-tareas" id="tarea-form-section">
 
@@ -919,6 +1025,139 @@
     </div>
 
   </div><!-- /admin-body -->
+
+  <!-- ── Modal precios verificación ──────────────── -->
+  <div class="admin-overlay admin-overlay--scroll" *ngIf="showVerifPreciosModal" (click)="cerrarVerifPreciosModal()">
+    <div class="limits-modal limits-modal--verif-precios" (click)="$event.stopPropagation()">
+      <div class="limits-modal__header">
+        <div>
+          <h3>
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#22c55e" viewBox="0 0 16 16" style="margin-right:8px;vertical-align:-3px">
+              <path d="M10.067.87a2.89 2.89 0 0 0-4.134 0l-.622.638-.89-.011a2.89 2.89 0 0 0-2.924 2.924l.01.89-.636.622a2.89 2.89 0 0 0 0 4.134l.637.622-.011.89a2.89 2.89 0 0 0 2.924 2.924l.89-.01.622.636a2.89 2.89 0 0 0 4.134 0l.622-.637.89.011a2.89 2.89 0 0 0 2.924-2.924l-.01-.89.636-.622a2.89 2.89 0 0 0 0-4.134l-.637-.622.011-.89a2.89 2.89 0 0 0-2.924-2.924l-.89.01zm.287 5.984-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7 8.793l2.646-2.647a.5.5 0 0 1 .708.708"/>
+            </svg>
+            Precios de Verificación
+          </h3>
+          <p>{{ admin.pais | titlecase }} · Moneda: <strong>{{ membershipLimits?.moneda ?? 'local' }}</strong></p>
+        </div>
+        <button class="limits-modal__close" type="button" (click)="cerrarVerifPreciosModal()">&#x00D7;</button>
+      </div>
+
+      <div class="limits-modal__body">
+        <section class="limits-form-card limits-form-card--precios">
+          <div class="limits-form-card__title">
+            Precios de verificación
+            <span class="limits-form-card__currency" *ngIf="membershipLimits?.moneda">{{ membershipLimits?.moneda }}</span>
+          </div>
+
+          <div class="price-calculator">
+
+            <!-- Tasa de cambio -->
+            <div class="price-calc__tasa-row">
+              <span class="price-calc__tasa-label">Tasa de cambio</span>
+              <span class="price-calc__tasa-eq">1 USD =</span>
+              <input class="price-calc__tasa-input"
+                     type="number" min="0" step="0.01"
+                     [(ngModel)]="verifPreciosDraft.tasaCambio"
+                     (ngModelChange)="onVerifTasaChange()"
+                     placeholder="—">
+              <span class="price-calc__tasa-moneda">{{ membershipLimits?.moneda }}</span>
+
+              <!-- Estado de la última consulta a la API -->
+              <span class="price-calc__tasa-status price-calc__tasa-status--api"     *ngIf="verifTasaStatus === 'api'">✓ API live</span>
+              <span class="price-calc__tasa-status price-calc__tasa-status--fallback" *ngIf="verifTasaStatus === 'fallback'">⚠ Respaldo (API falló)</span>
+              <span class="price-calc__tasa-status price-calc__tasa-status--error"   *ngIf="verifTasaStatus === 'error'">✕ Sin conexión</span>
+
+              <!-- Acciones -->
+              <button class="price-calc__btn price-calc__btn--refresh"
+                      type="button" (click)="refreshVerifTasa()"
+                      [disabled]="verifTasaRefreshing"
+                      title="Consultar cotización en tiempo real">
+                <span *ngIf="!verifTasaRefreshing">⟳ Actualizar</span>
+                <span *ngIf="verifTasaRefreshing">...</span>
+              </button>
+              <button class="price-calc__btn price-calc__btn--clear"
+                      type="button" (click)="clearVerifTasa()"
+                      *ngIf="verifPreciosDraft.tasaCambio > 0"
+                      title="Limpiar tasa fijada → vuelve a usar la API automáticamente">
+                ✕ Auto
+              </button>
+            </div>
+            <p class="price-calc__tasa-hint">
+              Fijá un valor de respaldo para cuando la API de cotización no responda.
+              <strong>⟳ Actualizar</strong> consulta la cotización en tiempo real y la pre-carga aquí.
+              <strong>✕ Auto</strong> limpia la tasa fijada (el sistema vuelve a usar la API automáticamente).
+            </p>
+
+            <!-- Encabezado columnas -->
+            <div class="price-calc__header">
+              <span class="price-calc__col-plan">Plan</span>
+              <span class="price-calc__col-usd">USD</span>
+              <span class="price-calc__col-eq">=</span>
+              <span class="price-calc__col-local">{{ membershipLimits?.moneda ?? 'Local' }}</span>
+            </div>
+
+            <!-- Verif. 3 meses -->
+            <div class="price-calc__row">
+              <span class="price-calc__plan-name price-calc__plan--3">Verif. 3 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="verifPreciosDraft.p3usd" (ngModelChange)="onVerifUsdChange(3)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="verifPreciosDraft.p3local" (ngModelChange)="onVerifLocalChange(3)">
+              </div>
+            </div>
+
+            <!-- Verif. 6 meses -->
+            <div class="price-calc__row">
+              <span class="price-calc__plan-name price-calc__plan--6">Verif. 6 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="verifPreciosDraft.p6usd" (ngModelChange)="onVerifUsdChange(6)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="verifPreciosDraft.p6local" (ngModelChange)="onVerifLocalChange(6)">
+              </div>
+            </div>
+
+            <!-- Verif. 12 meses -->
+            <div class="price-calc__row price-calc__row--vip12">
+              <span class="price-calc__plan-name price-calc__plan--12">Verif. 12 meses</span>
+              <div class="price-calc__col-usd">
+                <span class="price-calc__prefix">$</span>
+                <input class="price-calc__input" type="number" min="0" step="0.01"
+                       [(ngModel)]="verifPreciosDraft.p12usd" (ngModelChange)="onVerifUsdChange(12)">
+              </div>
+              <span class="price-calc__col-eq">=</span>
+              <div class="price-calc__col-local">
+                <input class="price-calc__input price-calc__input--local" type="number" min="0" step="1"
+                       [(ngModel)]="verifPreciosDraft.p12local" (ngModelChange)="onVerifLocalChange(12)">
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <div class="limits-modal__footer">
+          <button class="ea-btn ea-btn--cancel" type="button" (click)="cerrarVerifPreciosModal()">Cancelar</button>
+          <button class="verif-save-btn" type="button" (click)="guardarPreciosVerif()" [disabled]="preciosVerifSaving">
+            <span *ngIf="!preciosVerifSaving">
+              <i class="bi bi-shield-check"></i> Guardar precios
+            </span>
+            <span *ngIf="preciosVerifSaving">
+              <i class="bi bi-arrow-repeat verif-save-btn__spin"></i> Guardando...
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ── Sidebar nav ──────────────────────────────── -->
   <div class="an-backdrop" [class.an-backdrop--open]="navOpen" (click)="navOpen = false"></div>
