@@ -51,7 +51,12 @@ export class EmpresaPublicaComponent implements OnInit {
 
   ngOnInit(): void {
     const slug = this.route.snapshot.paramMap.get('slug') || '';
-    this.http.get<EmpresaPublica>(`${APP_API_URL}/empresa/public/${slug}`).subscribe({
+    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/i.test(slug)) {
+      this.loading = false;
+      this.notFound = true;
+      return;
+    }
+    this.http.get<EmpresaPublica>(`${APP_API_URL}/empresa/public/${encodeURIComponent(slug)}`).subscribe({
       next: data => {
         this.empresa = data;
         this.loading = false;
