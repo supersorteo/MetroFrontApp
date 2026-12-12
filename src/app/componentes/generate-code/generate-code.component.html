@@ -733,7 +733,7 @@
               <th>Empresa</th>
               <th>CUIT / RUT</th>
               <th>Plan</th>
-              <th>Precio</th>
+              <th>Teléfono</th>
               <th>Fecha solicitud</th>
               <th>Vencimiento</th>
               <th>Acciones</th>
@@ -755,11 +755,14 @@
                   {{ v.planMonths }} meses
                 </span>
               </td>
+              <!-- precio comentado — no aporta valor en esta vista
               <td>
                 <span class="verif-row__monto">
                   {{ v.precioLocal != null ? (v.precioLocal | number:'1.0-0') + ' ' + v.moneda : 'USD ' + (v.amountUsd | number:'1.2-2') }}
                 </span>
               </td>
+              -->
+              <td class="verif-row__mono">{{ v.empresaPhone || '—' }}</td>
               <td class="td--date">{{ v.createdAt | date:'dd/MM/yy HH:mm' }}</td>
               <td class="td--date">{{ v.expiresAt ? (v.expiresAt | date:'dd/MM/yy') : '—' }}</td>
               <td>

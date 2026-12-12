@@ -34,7 +34,15 @@
               <ul>
                 <li>
                   <span>Empresa</span>
-                  <strong>{{ presupuesto.empresa?.name || 'Sin empresa' }}</strong>
+                  <strong>
+                    {{ presupuesto.empresa?.name || 'Sin empresa' }}
+                    <img *ngIf="getEmpresaVerificacion(presupuesto.empresa?.id)?.status === 'ACTIVE'"
+                         src="assets/badges/verification.webp"
+                         width="22" height="22" loading="lazy"
+                         alt="Empresa Verificada MetroApp"
+                         title="Empresa Verificada MetroApp"
+                         class="ms-1 align-middle">
+                  </strong>
                 </li>
                 <li>
                   <span>Cliente</span>

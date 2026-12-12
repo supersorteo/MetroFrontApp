@@ -176,6 +176,25 @@
   i { font-size: 11px; }
 }
 
+.company-card__verif-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  font-size: 11px;
+  font-weight: 600;
+  color: #16a34a;
+  .bi-patch-check-fill { font-size: 13px; color: #16a34a; }
+}
+.company-card__verif-until {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
 /* ---- TARJETA CLIENTE ---- */
 .client-card {
   background: #fff;

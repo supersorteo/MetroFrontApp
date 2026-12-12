@@ -2914,7 +2914,7 @@
                     <!-- ACTIVE -->
                     <div *ngIf="empresa.verificacion?.status === 'ACTIVE'" class="d-flex align-items-center gap-1">
                       <span class="d-flex align-items-center gap-1" style="color:#16a34a;font-size:0.82rem;font-weight:600">
-                        <img src="assets/badge-verificado.svg" width="16" height="16" alt="Verificada">
+                        <img src="assets/badges/verification.webp" width="24" height="24" alt="Verificada">
                         Verificada
                       </span>
                     </div>
@@ -3291,6 +3291,8 @@
     [tareasActuales]="tareasAgregadas"
 
     [empresaActual]="selectedEmpresaId"
+
+    [empresas]="empresas"
 
     [clienteActual]="clienteSeleccionado"
 

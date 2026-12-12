@@ -1,0 +1,93 @@
+<!-- Loading -->
+<div class="ep-loader" *ngIf="loading">
+  <div class="ep-loader__spinner"></div>
+  <p>Cargando perfil...</p>
+</div>
+
+<!-- Not found -->
+<div class="ep-not-found" *ngIf="!loading && notFound">
+  <div class="ep-not-found__icon"><i class="bi bi-building-x"></i></div>
+  <h2>Empresa no encontrada</h2>
+  <p>El perfil que buscás no existe o fue eliminado.</p>
+  <a href="/" class="ep-btn ep-btn--outline">Ir a MetroApp</a>
+</div>
+
+<!-- Profile -->
+<div class="ep" *ngIf="!loading && empresa">
+
+  <!-- Hero header -->
+  <div class="ep__hero" [style.background]="gradientStyle">
+    <div class="ep__hero-inner">
+      <div class="ep__logo-wrap">
+        <img *ngIf="empresa.logoUrl" [src]="empresa.logoUrl" [alt]="empresa.name + ' logo'" class="ep__logo">
+        <div *ngIf="!empresa.logoUrl" class="ep__logo-placeholder">
+          <i class="bi bi-building"></i>
+        </div>
+      </div>
+      <div class="ep__hero-info">
+        <h1 class="ep__name">{{ empresa.name }}</h1>
+        <div class="ep__verif-badge" *ngIf="isVerified">
+          <img src="assets/badges/verification.webp" width="64" height="64" alt="Empresa Verificada MetroApp">
+          <span class="ep__verif-until" *ngIf="empresa.verificacion?.expiresAt">
+            · vigente hasta {{ empresa.verificacion!.expiresAt | date:'dd/MM/yyyy' }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="ep__body">
+
+    <!-- Contact actions -->
+    <div class="ep__actions">
+      <button class="ep-btn ep-btn--whatsapp" *ngIf="empresa.phone" (click)="abrirWhatsApp()">
+        <i class="bi bi-whatsapp"></i> Contactar por WhatsApp
+      </button>
+      <button class="ep-btn ep-btn--outline" (click)="copiarURL()">
+        <i class="bi" [class.bi-check2]="copied" [class.bi-share]="!copied"></i>
+        {{ copied ? '¡Copiado!' : 'Compartir perfil' }}
+      </button>
+    </div>
+
+    <!-- Description -->
+    <p class="ep__desc" *ngIf="empresa.description">{{ empresa.description }}</p>
+
+    <!-- Contact info -->
+    <div class="ep__contact-grid">
+      <a class="ep__contact-item" *ngIf="empresa.phone" [href]="'tel:' + empresa.phone">
+        <i class="bi bi-telephone-fill"></i>
+        <span>{{ empresa.phone }}</span>
+      </a>
+      <span class="ep__contact-item" *ngIf="empresa.email">
+        <i class="bi bi-envelope-fill"></i>
+        <span>{{ empresa.email }}</span>
+      </span>
+      <a class="ep__contact-item ep__contact-item--link" *ngIf="empresa.website" [href]="empresa.website" target="_blank" rel="noopener">
+        <i class="bi bi-globe2"></i>
+        <span>{{ empresa.website }}</span>
+      </a>
+    </div>
+
+    <!-- Social networks -->
+    <div class="ep__social" *ngIf="empresa.instagram || empresa.facebook || empresa.tiktok">
+      <a class="ep__social-btn ep__social-btn--ig" *ngIf="empresa.instagram" [href]="empresa.instagram" target="_blank" rel="noopener" aria-label="Instagram">
+        <i class="bi bi-instagram"></i>
+      </a>
+      <a class="ep__social-btn ep__social-btn--fb" *ngIf="empresa.facebook" [href]="empresa.facebook" target="_blank" rel="noopener" aria-label="Facebook">
+        <i class="bi bi-facebook"></i>
+      </a>
+      <a class="ep__social-btn ep__social-btn--tt" *ngIf="empresa.tiktok" [href]="empresa.tiktok" target="_blank" rel="noopener" aria-label="TikTok">
+        <i class="bi bi-tiktok"></i>
+      </a>
+    </div>
+
+    <!-- Footer -->
+    <div class="ep__footer">
+      <span>Perfil generado con</span>
+      <a href="/" class="ep__footer-brand">MetroApp</a>
+    </div>
+
+  </div>
+
+</div>

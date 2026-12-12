@@ -16,6 +16,7 @@ export interface VerificacionAdminDto {
   expiresAt?: string | null;
   status: string;
   cancelReason?: string | null;
+  empresaPhone?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

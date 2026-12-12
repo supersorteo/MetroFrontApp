@@ -64,6 +64,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./componentes/ofrecimiento-laboral/ofrecimiento-laboral.component').then(m => m.OfrecimientoLaboralComponent)
   },
+  {
+    path: 'empresa/:slug',
+    loadComponent: () =>
+      import('./componentes/empresa-publica/empresa-publica.component').then(m => m.EmpresaPublicaComponent)
+  },
 
   { path: '**', redirectTo: '/', pathMatch: 'full' }
 ];

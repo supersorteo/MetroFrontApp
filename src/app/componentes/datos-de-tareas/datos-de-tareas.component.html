@@ -198,6 +198,12 @@
             <span *ngIf="empresaSeleccionada?.instagram" class="social-pill"><i class="bi bi-instagram"></i>{{ empresaSeleccionada?.instagram }}</span>
             <span *ngIf="empresaSeleccionada?.facebook" class="social-pill"><i class="bi bi-facebook"></i>{{ empresaSeleccionada?.facebook }}</span>
           </div>
+          <div class="company-card__verif-stamp" *ngIf="empresaSeleccionada?.verificacion?.status === 'ACTIVE'">
+            <img src="assets/badges/verification.webp" width="52" height="52" alt="Empresa Verificada MetroApp">
+            <span class="company-card__verif-until" *ngIf="empresaSeleccionada?.verificacion?.expiresAt">
+              vigente hasta {{ empresaSeleccionada!.verificacion!.expiresAt | date:'dd/MM/yyyy' }}
+            </span>
+          </div>
         </div>
 
         <!-- CLIENTE -->

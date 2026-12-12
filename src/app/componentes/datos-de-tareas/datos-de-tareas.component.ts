@@ -141,6 +141,11 @@ export class DatosDeTareasComponent implements OnInit {
       this.presupuestoNombre = activePreview.name || activePreview.presupuesto?.name || '';
       const rawDate = activePreview.budgetDate || activePreview.presupuesto?.budgetDate || '';
       this.budgetDate = rawDate ? rawDate.split('T')[0] : '';
+      if (this.empresaSeleccionada?.id) {
+        this.empresaService.getEmpresaById(this.empresaSeleccionada.id).subscribe(fresh => {
+          this.empresaSeleccionada = fresh;
+        });
+      }
       this.loadPreviewOptions();
       this.maybeStartBudgetTour();
       return;
@@ -150,6 +155,11 @@ export class DatosDeTareasComponent implements OnInit {
     const storedEmpresa = localStorage.getItem('selectedEmpresa');
     if (storedEmpresa) {
       this.empresaSeleccionada = JSON.parse(storedEmpresa);
+      if (this.empresaSeleccionada?.id) {
+        this.empresaService.getEmpresaById(this.empresaSeleccionada.id).subscribe(fresh => {
+          this.empresaSeleccionada = fresh;
+        });
+      }
     }
 
     // Recuperar cliente

@@ -42,6 +42,9 @@ export interface AdminMembershipLimits {
   moneda: string | null;
   tasaCambio: number | null;
   tasaActual: number | null;  // solo lectura desde el backend, no se envía al PUT
+  precioVerif3mUsd: number | null;
+  precioVerif6mUsd: number | null;
+  precioVerif12mUsd: number | null;
 }
 
 const SESSION_KEY = 'metro_admin_session';
