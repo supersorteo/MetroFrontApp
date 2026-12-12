@@ -2944,14 +2944,7 @@
                         <i class="bi bi-palette-fill" aria-hidden="true"></i>
                       </button>
 
-                      <!--a *ngIf="empresa.slug"
-                        class="btn cliente-card__action cliente-card__action--view"
-                        [href]="'/empresa/' + empresa.slug"
-                        target="_blank" rel="noopener"
-                        title="Ver perfil público" aria-label="Ver perfil público"
-                        (click)="$event.stopPropagation()">
-                        <i class="bi bi-eye" aria-hidden="true"></i>
-                      </a-->
+                      <!-- boton ver perfil publico: pendiente mejora UI -->
                     </div>
 
                   </div>
@@ -3101,13 +3094,6 @@
 
                     <button class="btn btn-success btn-sm" title="Editar" aria-label="Editar" *ngIf="empresa.id !== undefined" (click)="editarEmpresa(empresa.id)"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
 
-                    <!--a *ngIf="empresa.slug"
-                      class="btn btn-outline-primary btn-sm"
-                      [href]="'/empresa/' + empresa.slug"
-                      target="_blank" rel="noopener"
-                      title="Ver perfil público" aria-label="Ver perfil público">
-                      <i class="bi bi-eye" aria-hidden="true"></i>
-                    </a-->
 
                   </div>
 
