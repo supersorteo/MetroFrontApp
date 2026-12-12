@@ -53,4 +53,9 @@ export class EmpresaVerificacionService {
   iniciar(empresaId: number, planMonths: number): Observable<any> {
     return this.http.post(`${APP_API_URL}/empresa-verificacion/${empresaId}/iniciar`, { planMonths });
   }
+
+  /** Usuario: descarta una cancelación — elimina el registro CANCELLED del backend */
+  descartarCancelacion(empresaId: number): Observable<any> {
+    return this.http.delete(`${APP_API_URL}/empresa-verificacion/${empresaId}/cancelacion`);
+  }
 }

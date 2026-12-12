@@ -428,6 +428,13 @@
         box-shadow: 0 8px 22px rgba(37,211,102,0.12);
       }
     }
+    &--pp {
+      border-color: rgba(0,156,222,0.2);
+      &:hover:not(:disabled) {
+        border-color: rgba(0,156,222,0.5);
+        box-shadow: 0 8px 22px rgba(0,156,222,0.13);
+      }
+    }
     &:disabled { opacity: 0.55; cursor: not-allowed; }
   }
 
@@ -436,6 +443,8 @@
     margin-bottom: 0.6rem;
     color: #2563eb;
     .bi-whatsapp { color: #25d366; }
+    &--mp { color: #009ee3; }
+    &--pp { color: #003087; }
   }
 
   &__pay-title {
@@ -476,6 +485,40 @@
     display: flex;
     align-items: center;
     &--ws { color: #16a34a; }
+  }
+
+  // ── REDIRECTING STATE ──────────────────────────────
+  &__redirecting {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem 2.5rem;
+    text-align: center;
+    min-height: 220px;
+
+    &-spinner {
+      margin-bottom: 1.5rem;
+      .spinner-border {
+        width: 3rem;
+        height: 3rem;
+        border-width: 0.3rem;
+        color: #2563eb;
+      }
+    }
+
+    &-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0f1c3f;
+      margin-bottom: 0.4rem;
+    }
+
+    &-sub {
+      font-size: 0.84rem;
+      color: rgba(15,28,63,0.5);
+      margin: 0;
+    }
   }
 
   // ── INFO BOX ───────────────────────────────────────

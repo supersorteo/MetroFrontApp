@@ -45,6 +45,7 @@ import {
 } from '../membership-modal/membership-modal.component';
 import { EmpresaVerificacionModalComponent, EmpresaVerifData, EmpresaVerifDatosActualizados, EmpresaVerificacion } from '../empresa-verificacion-modal/empresa-verificacion-modal.component';
 import { EmpresaVerificacionService } from '../../servicios/empresa-verificacion.service';
+import { VerificacionPaymentService, CreateVerificacionMpPayload, CreateVerificacionPayPalPayload } from '../../servicios/verificacion-payment.service';
 
 
 declare var bootstrap: any;
@@ -634,8 +635,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.verificacionModal.datosActualizados.subscribe((payload: EmpresaVerifDatosActualizados) => {
       this.onVerifDatosActualizados(payload, empresa);
     });
-    this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number }) => {
-      this.onVerifCheckout(sel);
+    this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' }) => {
+      this.onVerifCheckout(sel, empresa);
     });
     this.verificacionModal.verificacionIniciada.subscribe((ev: EmpresaVerificacion) => {
       this.onVerifIniciada(ev, empresa);
@@ -662,9 +663,91 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  onVerifCheckout(_sel: { empresaId: number; planMonths: number }): void {
-    // Pago online de verificación — disponible cuando el endpoint /empresa-verificacion/checkout esté listo
-    alert('El pago en línea para verificación estará disponible próximamente.');
+  onVerifCheckout(
+    sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' },
+    empresa: Empresa
+  ): void {
+    const countryCode = this.paisNameToCode(localStorage.getItem('demoPais') ?? 'Argentina');
+
+    const dashboardUrl = `${window.location.origin}/dashboard`;
+
+    if (sel.paymentMethod === 'MP') {
+      const payload: CreateVerificacionMpPayload = {
+        empresaId: sel.empresaId,
+        planMonths: sel.planMonths,
+        payerName: empresa.name,
+        payerEmail: empresa.email ?? '',
+        payerPhone: empresa.phone,
+        payerDocument: empresa.cuilCuit ?? undefined,
+        countryCode,
+        callbackUrl: dashboardUrl
+      };
+      this.verificacionPaymentService.createMpCheckout(payload, this.userCode).subscribe({
+        next: res => {
+          if (res.redirectUrl) window.location.href = res.redirectUrl;
+        },
+        error: () => {
+          if (this.verificacionModal) this.verificacionModal.redirecting = false;
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo iniciar el pago con Mercado Pago.' });
+        }
+      });
+    } else {
+      const payload: CreateVerificacionPayPalPayload = {
+        empresaId: sel.empresaId,
+        planMonths: sel.planMonths,
+        payerName: empresa.name,
+        payerEmail: empresa.email ?? '',
+        payerPhone: empresa.phone,
+        countryCode,
+        callbackUrl: dashboardUrl
+      };
+      this.verificacionPaymentService.createPayPalOrder(payload, this.userCode).subscribe({
+        next: res => {
+          if (res.approvalUrl) window.location.href = res.approvalUrl;
+        },
+        error: () => {
+          if (this.verificacionModal) this.verificacionModal.redirecting = false;
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo iniciar el pago con PayPal.' });
+        }
+      });
+    }
+  }
+
+  private paisNameToCode(nombre: string): string {
+    switch (nombre.toLowerCase()) {
+      case 'argentina': return 'AR';
+      case 'uruguay': return 'UY';
+      case 'colombia': return 'CO';
+      default: return 'AR';
+    }
+  }
+
+  private manejarRetornoVerifMp(externalId: string, paymentId?: string): void {
+    this.verificacionPaymentService.getStatus(externalId, paymentId).subscribe({
+      next: res => {
+        if (res.status === 'PAID') {
+          this.uiDialog.success({ title: '¡Verificación activada!', text: 'Tu empresa fue verificada exitosamente.' });
+          if (this.userCode) this.empresaStore.init(this.userCode);
+        } else if (res.status === 'REJECTED') {
+          this.uiDialog.error({ title: 'Pago rechazado', text: 'El pago no fue aprobado. Por favor intentá nuevamente.' });
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  private manejarRetornoVerifPayPal(externalId: string, token: string): void {
+    this.verificacionPaymentService.capturePayPal(externalId, token).subscribe({
+      next: res => {
+        if (res.status === 'PAID') {
+          this.uiDialog.success({ title: '¡Verificación activada!', text: 'Tu empresa fue verificada exitosamente.' });
+          if (this.userCode) this.empresaStore.init(this.userCode);
+        } else {
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo confirmar el pago. Contactanos por WhatsApp.' });
+        }
+      },
+      error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo confirmar el pago PayPal.' })
+    });
   }
 
   onVerifIniciada(_ev: EmpresaVerificacion, empresaRef: Empresa): void {
@@ -1356,7 +1439,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     private activatedRoute: ActivatedRoute,
     private precioMaterialService: PrecioMaterialService,
     private adminService: AdminService,
-    private verifService: EmpresaVerificacionService
+    private verifService: EmpresaVerificacionService,
+    private verificacionPaymentService: VerificacionPaymentService
   ) {
     // Sync empresas IDB → lista local + paginación
     effect(() => {
@@ -1472,6 +1556,16 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.activatedRoute.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (this.trialMode && params['openMembership'] === 'true') {
         setTimeout(() => this.abrirModalPlanes(), 0);
+      }
+      const verifExt = params['verif_ext'];
+      const verifPid = params['payment_id'];
+      if (verifExt) {
+        setTimeout(() => this.manejarRetornoVerifMp(verifExt, verifPid), 500);
+      }
+      const ppExt = params['verif_pp_ext'];
+      const ppToken = params['token'];
+      if (ppExt && ppToken) {
+        setTimeout(() => this.manejarRetornoVerifPayPal(ppExt, ppToken), 500);
       }
     });
     this.loadRecentTasks();
@@ -3019,6 +3113,10 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   mostrarBotonVerificar(id: number, event: Event): void {
     event.stopPropagation();
     this.cancelledVerifExpanded.add(id);
+    this.verifService.descartarCancelacion(id).subscribe({
+      next: () => this.empresaStore.refreshFromRemote(),
+      error: () => this.cancelledVerifExpanded.delete(id)
+    });
   }
 
   descExceedsLimit(text: string | undefined | null): boolean {

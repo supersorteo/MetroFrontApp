@@ -51,7 +51,7 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   @Input() pais = 'AR';
 
   @Output() verificacionIniciada = new EventEmitter<EmpresaVerificacion>();
-  @Output() checkout = new EventEmitter<{ empresaId: number; planMonths: number }>();
+  @Output() checkout = new EventEmitter<{ empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' }>();
   @Output() datosActualizados = new EventEmitter<EmpresaVerifDatosActualizados>();
 
   @ViewChild('verifModal') private modalElement?: ElementRef<HTMLElement>;
@@ -61,6 +61,8 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   limits: AdminMembershipLimits | null = null;
   loading = false;
   savingData = false;
+  redirecting = false;
+  redirectingTo = '';
   pricesList: { months: 3 | 6 | 12; usd: number; saving: number }[] = [];
 
   // Campos editables step 1
@@ -215,10 +217,23 @@ export class EmpresaVerificacionModalComponent implements OnInit {
     this.selectedPlan = months;
   }
 
-  pagarEnLinea(): void {
+  get showMercadoPago(): boolean {
+    const p = (this.empresa?.pais ?? this.pais)?.toUpperCase() ?? '';
+    return p === 'AR' || p === 'ARGENTINA';
+  }
+
+  pagarConMercadoPago(): void {
     if (!this.empresa || !this.selectedPlan) return;
-    this.hide();
-    this.checkout.emit({ empresaId: this.empresa.id, planMonths: this.selectedPlan });
+    this.redirecting = true;
+    this.redirectingTo = 'Mercado Pago';
+    this.checkout.emit({ empresaId: this.empresa.id, planMonths: this.selectedPlan, paymentMethod: 'MP' });
+  }
+
+  pagarConPayPal(): void {
+    if (!this.empresa || !this.selectedPlan) return;
+    this.redirecting = true;
+    this.redirectingTo = 'PayPal';
+    this.checkout.emit({ empresaId: this.empresa.id, planMonths: this.selectedPlan, paymentMethod: 'PAYPAL' });
   }
 
   async pagarPorWhatsApp(): Promise<void> {

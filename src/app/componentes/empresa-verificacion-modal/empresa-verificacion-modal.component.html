@@ -200,6 +200,18 @@
 
       <!-- STEP 3: MÉTODO DE PAGO -->
       <div class="verif-modal__body" *ngIf="step === 3">
+
+        <!-- Estado: redirigiendo a pasarela -->
+        <div *ngIf="redirecting" class="verif-modal__redirecting">
+          <div class="verif-modal__redirecting-spinner">
+            <span class="spinner-border" role="status" aria-hidden="true"></span>
+          </div>
+          <p class="verif-modal__redirecting-title">Redirigiendo a {{ redirectingTo }}</p>
+          <p class="verif-modal__redirecting-sub">Por favor esperá, no cierres esta ventana...</p>
+        </div>
+
+        <!-- Opciones de pago (estado normal) -->
+        <ng-container *ngIf="!redirecting">
         <h3 class="verif-modal__section-title">¿Cómo querés pagar?</h3>
         <div class="verif-modal__pay-summary">
           <span class="verif-modal__pay-empresa">{{ empresa?.name }}</span>
@@ -208,15 +220,28 @@
 
         <div class="verif-modal__payment-options">
 
-          <!-- Pagar en línea -->
-          <button class="verif-modal__pay-card" (click)="pagarEnLinea()" [disabled]="loading">
-            <div class="verif-modal__pay-icon">
+          <!-- Mercado Pago — solo Argentina -->
+          <button *ngIf="showMercadoPago" class="verif-modal__pay-card" (click)="pagarConMercadoPago()" [disabled]="loading">
+            <div class="verif-modal__pay-icon verif-modal__pay-icon--mp">
               <i class="bi bi-credit-card-2-front-fill"></i>
             </div>
-            <h4 class="verif-modal__pay-title">Pagar en línea</h4>
+            <h4 class="verif-modal__pay-title">Mercado Pago</h4>
             <div class="verif-modal__pay-badges verif-modal__pay-badges--online">
-              <span><i class="bi bi-credit-card me-1"></i>Mercado Pago</span>
-              <span><i class="bi bi-paypal me-1"></i>PayPal</span>
+              <span><i class="bi bi-credit-card me-1"></i>Tarjeta / Efectivo</span>
+              <span><i class="bi bi-shield-check me-1"></i>Activación automática</span>
+            </div>
+            <span class="verif-modal__pay-cta">Ir al checkout <i class="bi bi-arrow-right-circle-fill ms-1"></i></span>
+          </button>
+
+          <!-- PayPal — todos los países -->
+          <button class="verif-modal__pay-card verif-modal__pay-card--pp" (click)="pagarConPayPal()" [disabled]="loading">
+            <div class="verif-modal__pay-icon verif-modal__pay-icon--pp">
+              <i class="bi bi-paypal"></i>
+            </div>
+            <h4 class="verif-modal__pay-title">PayPal</h4>
+            <div class="verif-modal__pay-badges verif-modal__pay-badges--online">
+              <span><i class="bi bi-credit-card me-1"></i>Tarjeta / Saldo PayPal</span>
+              <span><i class="bi bi-shield-check me-1"></i>Activación automática</span>
             </div>
             <span class="verif-modal__pay-cta">Ir al checkout <i class="bi bi-arrow-right-circle-fill ms-1"></i></span>
           </button>
@@ -242,12 +267,13 @@
           <i class="bi bi-info-circle-fill"></i>
           <span>Al pagar por transferencia, un administrador activará tu verificación manualmente en 24-48hs hábiles.</span>
         </div>
+        </ng-container>
       </div>
 
       <!-- FOOTER -->
       <div class="verif-modal__footer">
         <button type="button" class="verif-modal__btn verif-modal__btn--ghost"
-          *ngIf="step > 1" (click)="volver()" [disabled]="loading || savingData">
+          *ngIf="step > 1" (click)="volver()" [disabled]="loading || savingData || redirecting">
           <i class="bi bi-arrow-left me-1"></i> Volver
         </button>
         <div class="verif-modal__footer-spacer"></div>
