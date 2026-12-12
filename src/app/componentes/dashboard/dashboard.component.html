@@ -2943,6 +2943,15 @@
                         (click)="abrirPaletaDesdeEmpresa(empresa, $event)">
                         <i class="bi bi-palette-fill" aria-hidden="true"></i>
                       </button>
+
+                      <a *ngIf="empresa.slug"
+                        class="btn btn-outline-info btn-xs px-3 py-1 cliente-card__action"
+                        [href]="'/empresa/' + empresa.slug"
+                        target="_blank" rel="noopener"
+                        title="Ver perfil público" aria-label="Ver perfil público"
+                        (click)="$event.stopPropagation()">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                      </a>
                     </div>
 
                   </div>
@@ -3091,6 +3100,14 @@
                     <button class="btn btn-danger btn-sm" title="Eliminar" aria-label="Eliminar" (click)="empresa.id && solicitarConfirmacionEliminarEmpresa(empresa.id)"><i class="bi bi-trash3-fill" aria-hidden="true"></i></button>
 
                     <button class="btn btn-success btn-sm" title="Editar" aria-label="Editar" *ngIf="empresa.id !== undefined" (click)="editarEmpresa(empresa.id)"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
+
+                    <a *ngIf="empresa.slug"
+                      class="btn btn-outline-info btn-sm"
+                      [href]="'/empresa/' + empresa.slug"
+                      target="_blank" rel="noopener"
+                      title="Ver perfil público" aria-label="Ver perfil público">
+                      <i class="bi bi-eye" aria-hidden="true"></i>
+                    </a>
 
                   </div>
 
