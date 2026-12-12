@@ -3461,6 +3461,14 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   justify-content: center;
 }
 
+.cliente-card__verif-cancelled {
+  font-size: 0.72rem;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+  &:hover { opacity: 1; }
+}
+
 .cliente-card__action--view {
   background: rgba(26, 108, 255, 0.07);
   border: 1.5px solid rgba(26, 108, 255, 0.28);

@@ -2920,18 +2920,12 @@
                     </div>
 
                     <!-- CANCELLED -->
-                    <div *ngIf="empresa.verificacion?.status === 'CANCELLED'" class="d-flex flex-column gap-1">
-                      <div class="d-flex align-items-center gap-1">
-                        <span class="badge bg-secondary" style="font-size:0.72rem">Cancelada</span>
-                        <button type="button" class="btn btn-xs btn-outline-primary px-2 py-1"
-                          title="Volver a verificar" (click)="abrirVerificacion(empresa, $event)">
-                          <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                      <small *ngIf="empresa.verificacion?.cancelReason" class="text-muted" style="font-size:0.68rem;line-height:1.3">
-                        {{ empresa.verificacion?.cancelReason }}
-                      </small>
-                    </div>
+                    <span *ngIf="empresa.verificacion?.status === 'CANCELLED'"
+                      class="badge bg-secondary cliente-card__verif-cancelled"
+                      title="Verificación cancelada · Clic para volver a solicitar"
+                      (click)="abrirVerificacion(empresa, $event)">
+                      <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancelada
+                    </span>
 
                     <div class="d-flex gap-2">
                       <button class="btn btn-danger btn-xs px-3 py-1 cliente-card__action" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); empresa.id && solicitarConfirmacionEliminarEmpresa(empresa.id)"><i class="bi bi-trash3-fill" aria-hidden="true"></i></button>
