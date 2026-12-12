@@ -3014,6 +3014,12 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
   expandedDescs = new Set<number>();
+  cancelledVerifExpanded = new Set<number>();
+
+  mostrarBotonVerificar(id: number, event: Event): void {
+    event.stopPropagation();
+    this.cancelledVerifExpanded.add(id);
+  }
 
   descExceedsLimit(text: string | undefined | null): boolean {
     if (!text) return false;

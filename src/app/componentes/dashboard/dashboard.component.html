@@ -2897,10 +2897,10 @@
 
                   <div class="d-flex justify-content-between align-items-center mt-3 cliente-card__actions">
 
-                    <!-- Sin verificacion: botón Verificar -->
+                    <!-- Sin verificacion o CANCELLED expandido: botón Verificar -->
                     <button type="button"
                       class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__verif-btn"
-                      *ngIf="empresa.id !== undefined && !empresa.verificacion?.status"
+                      *ngIf="empresa.id !== undefined && (!empresa.verificacion?.status || cancelledVerifExpanded.has(empresa.id))"
                       (click)="abrirVerificacion(empresa, $event)">
                       <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
                       <span class="ms-1">Verificar</span>
@@ -2920,10 +2920,10 @@
                     </div>
 
                     <!-- CANCELLED -->
-                    <span *ngIf="empresa.verificacion?.status === 'CANCELLED'"
+                    <span *ngIf="empresa.verificacion?.status === 'CANCELLED' && !cancelledVerifExpanded.has(empresa.id!)"
                       class="badge bg-secondary cliente-card__verif-cancelled"
-                      title="Verificación cancelada · Clic para volver a solicitar"
-                      (click)="abrirVerificacion(empresa, $event)">
+                      title="Clic para volver a solicitar verificación"
+                      (click)="empresa.id && mostrarBotonVerificar(empresa.id, $event)">
                       <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancelada
                     </span>
 
