@@ -897,18 +897,15 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   cancelarVerificacionAdmin(id: number): void {
-    this.uiDialog.inputPrompt({
+    this.uiDialog.confirm({
       title: 'Cancelar verificación',
-      text: 'Escribí el motivo. El usuario lo verá en su panel.',
-      placeholder: 'Ej: Documentación incompleta, CUIT no válido...',
+      text: '¿Confirmás que querés cancelar esta verificación?',
       confirmText: 'Cancelar verificación',
       cancelText: 'No, volver',
-      tone: 'danger',
-      required: true,
-      maxLength: 500
-    }).then(reason => {
-      if (reason === null) return;
-      this.verifService.cancelar(id, reason).subscribe({
+      tone: 'danger'
+    }).then(ok => {
+      if (!ok) return;
+      this.verifService.cancelar(id).subscribe({
         next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Verificación cancelada', text: '' }); },
         error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar.' })
       });

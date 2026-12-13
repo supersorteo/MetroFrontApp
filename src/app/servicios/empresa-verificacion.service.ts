@@ -15,7 +15,6 @@ export interface VerificacionAdminDto {
   createdAt: string;
   expiresAt?: string | null;
   status: string;
-  cancelReason?: string | null;
   empresaPhone?: string | null;
 }
 
@@ -39,9 +38,9 @@ export class EmpresaVerificacionService {
     return this.http.post(`${API_BASE_URL}/admin-panel/verificaciones/${id}/activar`, {});
   }
 
-  /** Admin: cancelar con motivo */
-  cancelar(id: number, reason: string): Observable<any> {
-    return this.http.put(`${API_BASE_URL}/admin-panel/verificaciones/${id}/cancelar`, { reason });
+  /** Admin: cancelar verificacion */
+  cancelar(id: number): Observable<any> {
+    return this.http.put(`${API_BASE_URL}/admin-panel/verificaciones/${id}/cancelar`, {});
   }
 
   /** Admin: eliminar registro */

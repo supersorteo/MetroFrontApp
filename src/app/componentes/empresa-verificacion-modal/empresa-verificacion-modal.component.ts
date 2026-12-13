@@ -30,7 +30,6 @@ export interface EmpresaVerificacion {
   startsAt?: string;
   expiresAt?: string;
   createdAt?: string;
-  cancelReason?: string | null;
 }
 
 export interface EmpresaVerifDatosActualizados {

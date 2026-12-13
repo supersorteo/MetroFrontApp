@@ -34,7 +34,6 @@ export interface Empresa {
     status: string;
     startsAt?: string;
     expiresAt?: string;
-    cancelReason?: string | null;
   } | null;
 }
 
