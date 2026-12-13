@@ -1,93 +1,238 @@
 <!-- Loading -->
 <div class="ep-loader" *ngIf="loading">
-  <div class="ep-loader__spinner"></div>
+  <div class="ep-loader__ring"></div>
   <p>Cargando perfil...</p>
 </div>
 
 <!-- Not found -->
 <div class="ep-not-found" *ngIf="!loading && notFound">
-  <div class="ep-not-found__icon"><i class="bi bi-building-x"></i></div>
+  <div class="ep-not-found__icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path stroke-linecap="round" stroke-linejoin="round"
+        d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/>
+    </svg>
+  </div>
   <h2>Empresa no encontrada</h2>
-  <p>El perfil que buscás no existe o fue eliminado.</p>
+  <p>El perfil que buscás no existe, no está verificado o fue eliminado.</p>
   <a href="/" class="ep-btn ep-btn--outline">Ir a MetroApp</a>
 </div>
 
-<!-- Profile -->
-<div class="ep" *ngIf="!loading && empresa">
+<!-- Perfil público -->
+<div class="ep-page" *ngIf="!loading && empresa" [style.background]="gradientStyle">
 
-  <!-- Hero header -->
-  <div class="ep__hero" [style.background]="gradientStyle">
-    <div class="ep__hero-inner">
-      <div class="ep__logo-wrap">
-        <img *ngIf="empresa.logoUrl" [src]="empresa.logoUrl" [alt]="empresa.name + ' logo'" class="ep__logo">
-        <div *ngIf="!empresa.logoUrl" class="ep__logo-placeholder">
-          <i class="bi bi-building"></i>
-        </div>
+  <main class="ep-page__main">
+    <article class="ep-card">
+
+      <!-- ══ Medallón flotante ══ -->
+      <div class="ep-card__medallion" *ngIf="isVerified">
+        <img src="assets/badges/verification.webp" width="96" height="96" alt="Empresa Verificada MetroApp">
+        <span class="ep-card__live-dot" title="Verificación vigente">
+          <span class="ep-card__live-dot-ping"></span>
+          <span class="ep-card__live-dot-core"></span>
+        </span>
       </div>
-      <div class="ep__hero-info">
-        <h1 class="ep__name">{{ empresa.name }}</h1>
-        <div class="ep__verif-badge" *ngIf="isVerified">
-          <img src="assets/badges/verification.webp" width="64" height="64" alt="Empresa Verificada MetroApp">
-          <span class="ep__verif-until" *ngIf="empresa.verificacion?.expiresAt">
-            · vigente hasta {{ empresa.verificacion!.expiresAt | date:'dd/MM/yyyy' }}
-          </span>
+
+      <!-- ══ Cabecera ══ -->
+      <section class="ep-card__header">
+
+        <!-- Píldora de estado -->
+        <div class="ep-card__status-pill" *ngIf="isVerified">
+          <span class="ep-card__status-dot"></span>
+          <span>Verificación Vigente</span>
+          <span class="ep-card__status-sep">•</span>
+          <span class="ep-card__status-id">ID #MTR-{{ empresa.id }}</span>
         </div>
+
+        <!-- Logo -->
+        <div class="ep-card__logo-plate">
+          <img *ngIf="empresa.logoUrl" [src]="empresa.logoUrl" [alt]="empresa.name + ' logo'" class="ep-card__logo">
+          <div *ngIf="!empresa.logoUrl" class="ep-card__logo-fallback">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="ep-card__name">{{ empresa.name }}</h1>
+        <p class="ep-card__desc" *ngIf="empresa.description">{{ empresa.description }}</p>
+
+        <!-- Acciones principales -->
+        <div class="ep-card__actions">
+          <button class="ep-btn ep-btn--whatsapp" *ngIf="empresa.phone" (click)="abrirWhatsApp()">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="ep-btn__icon">
+              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+            </svg>
+            Contactar por WhatsApp
+          </button>
+          <button class="ep-btn ep-btn--share" (click)="copiarURL()">
+            <svg *ngIf="!copiedUrl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ep-btn__icon">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"/>
+            </svg>
+            <svg *ngIf="copiedUrl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="ep-btn__icon">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+            </svg>
+            {{ copiedUrl ? '¡Copiado!' : 'Compartir perfil' }}
+          </button>
+        </div>
+      </section>
+
+      <!-- ══ Cuerpo en dos columnas ══ -->
+      <section class="ep-card__body">
+
+        <!-- Columna izquierda: contacto y redes -->
+        <div class="ep-col">
+          <div class="ep-col__header">
+            <h2 class="ep-col__title">Canales de Contacto</h2>
+            <span class="ep-col__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+              </svg>
+            </span>
+          </div>
+
+          <div class="ep-col__rows">
+
+            <a class="ep-data-row" *ngIf="empresa.phone" [href]="'tel:' + empresa.phone">
+              <div>
+                <span class="ep-data-row__label">Teléfono</span>
+                <span class="ep-data-row__value">{{ empresa.phone }}</span>
+              </div>
+              <svg class="ep-data-row__link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+              </svg>
+            </a>
+
+            <div class="ep-data-row ep-data-row--copy" *ngIf="empresa.email">
+              <div>
+                <span class="ep-data-row__label">Correo Electrónico</span>
+                <span class="ep-data-row__value">{{ empresa.email }}</span>
+              </div>
+              <button type="button" class="ep-copy-btn" [class.ep-copy-btn--done]="copiedEmail" (click)="copiarEmail()" title="Copiar correo">
+                <svg *ngIf="!copiedEmail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/>
+                </svg>
+                <svg *ngIf="copiedEmail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+                </svg>
+                {{ copiedEmail ? '¡Listo!' : 'Copiar' }}
+              </button>
+            </div>
+
+            <a class="ep-data-row" *ngIf="empresa.website" [href]="empresa.website" target="_blank" rel="noopener">
+              <div>
+                <span class="ep-data-row__label">Sitio Web</span>
+                <span class="ep-data-row__value">{{ empresa.website }}</span>
+              </div>
+              <svg class="ep-data-row__link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+              </svg>
+            </a>
+
+            <!-- Redes sociales -->
+            <div class="ep-data-row ep-data-row--social" *ngIf="empresa.instagram || empresa.facebook || empresa.tiktok">
+              <span class="ep-data-row__label">Redes Sociales</span>
+              <div class="ep-social-row">
+                <a *ngIf="empresa.instagram" [href]="empresa.instagram" target="_blank" rel="noopener" class="ep-social-btn" aria-label="Instagram">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>
+                  </svg>
+                  <span>Instagram</span>
+                </a>
+                <a *ngIf="empresa.facebook" [href]="empresa.facebook" target="_blank" rel="noopener" class="ep-social-btn" aria-label="Facebook">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.45 2.9h-2.33v7a10 10 0 0 0 8.44-9.9c0-5.53-4.5-10.02-10-10.02z"/>
+                  </svg>
+                  <span>Facebook</span>
+                </a>
+                <a *ngIf="empresa.tiktok" [href]="empresa.tiktok" target="_blank" rel="noopener" class="ep-social-btn" aria-label="TikTok">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9 0h2c.2 1.3.8 2.3 2.2 3.2.6.4 1.2.6 1.8.7v2c-1.2 0-2.3-.4-3.2-1.1V11a5 5 0 1 1-5-5v2a3 3 0 1 0 3 3z"/>
+                  </svg>
+                  <span>TikTok</span>
+                </a>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Columna derecha: datos fiscales -->
+        <div class="ep-col" *ngIf="empresa.cuilCuit || empresa.verificacion?.expiresAt">
+          <div class="ep-col__header">
+            <h2 class="ep-col__title">Verificación Oficial</h2>
+            <span class="ep-col__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+              </svg>
+            </span>
+          </div>
+
+          <div class="ep-col__rows">
+
+            <div class="ep-data-row ep-data-row--copy" *ngIf="empresa.cuilCuit">
+              <div>
+                <span class="ep-data-row__label">CUIT / Identificación Fiscal</span>
+                <span class="ep-data-row__value ep-data-row__value--mono">{{ empresa.cuilCuit }}</span>
+              </div>
+              <button type="button" class="ep-copy-btn" [class.ep-copy-btn--done]="copiedCuit" (click)="copiarCuit()" title="Copiar CUIT">
+                <svg *ngIf="!copiedCuit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/>
+                </svg>
+                <svg *ngIf="copiedCuit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+                </svg>
+                {{ copiedCuit ? '¡Listo!' : 'Copiar' }}
+              </button>
+            </div>
+
+            <div class="ep-data-row" *ngIf="empresa.verificacion?.expiresAt">
+              <div>
+                <span class="ep-data-row__label">Vigencia</span>
+                <span class="ep-data-row__value">
+                  {{ empresa.verificacion!.startsAt | date:'dd/MM/yyyy' }}
+                  —
+                  {{ empresa.verificacion!.expiresAt | date:'dd/MM/yyyy' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- 4 Pilares -->
+            <div class="ep-pillars">
+              <div class="ep-pillar">
+                <span class="ep-pillar__check">✓</span>
+                <span>Identidad Fiscal</span>
+              </div>
+              <div class="ep-pillar">
+                <span class="ep-pillar__check">✓</span>
+                <span>Personería Jurídica</span>
+              </div>
+              <div class="ep-pillar">
+                <span class="ep-pillar__check">✓</span>
+                <span>Titularidad de Marca</span>
+              </div>
+              <div class="ep-pillar">
+                <span class="ep-pillar__check">✓</span>
+                <span>Domicilio Real</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ══ Footer de card ══ -->
+      <div class="ep-card__foot">
+        <span class="ep-card__foot-hash">
+          Sello Digital Auditado por METRO
+        </span>
+        <span class="ep-card__foot-brand">
+          Generado con <a href="/" class="ep-card__foot-link">MetroApp</a>
+        </span>
       </div>
-    </div>
-  </div>
 
-  <!-- Body -->
-  <div class="ep__body">
-
-    <!-- Contact actions -->
-    <div class="ep__actions">
-      <button class="ep-btn ep-btn--whatsapp" *ngIf="empresa.phone" (click)="abrirWhatsApp()">
-        <i class="bi bi-whatsapp"></i> Contactar por WhatsApp
-      </button>
-      <button class="ep-btn ep-btn--outline" (click)="copiarURL()">
-        <i class="bi" [class.bi-check2]="copied" [class.bi-share]="!copied"></i>
-        {{ copied ? '¡Copiado!' : 'Compartir perfil' }}
-      </button>
-    </div>
-
-    <!-- Description -->
-    <p class="ep__desc" *ngIf="empresa.description">{{ empresa.description }}</p>
-
-    <!-- Contact info -->
-    <div class="ep__contact-grid">
-      <a class="ep__contact-item" *ngIf="empresa.phone" [href]="'tel:' + empresa.phone">
-        <i class="bi bi-telephone-fill"></i>
-        <span>{{ empresa.phone }}</span>
-      </a>
-      <span class="ep__contact-item" *ngIf="empresa.email">
-        <i class="bi bi-envelope-fill"></i>
-        <span>{{ empresa.email }}</span>
-      </span>
-      <a class="ep__contact-item ep__contact-item--link" *ngIf="empresa.website" [href]="empresa.website" target="_blank" rel="noopener">
-        <i class="bi bi-globe2"></i>
-        <span>{{ empresa.website }}</span>
-      </a>
-    </div>
-
-    <!-- Social networks -->
-    <div class="ep__social" *ngIf="empresa.instagram || empresa.facebook || empresa.tiktok">
-      <a class="ep__social-btn ep__social-btn--ig" *ngIf="empresa.instagram" [href]="empresa.instagram" target="_blank" rel="noopener" aria-label="Instagram">
-        <i class="bi bi-instagram"></i>
-      </a>
-      <a class="ep__social-btn ep__social-btn--fb" *ngIf="empresa.facebook" [href]="empresa.facebook" target="_blank" rel="noopener" aria-label="Facebook">
-        <i class="bi bi-facebook"></i>
-      </a>
-      <a class="ep__social-btn ep__social-btn--tt" *ngIf="empresa.tiktok" [href]="empresa.tiktok" target="_blank" rel="noopener" aria-label="TikTok">
-        <i class="bi bi-tiktok"></i>
-      </a>
-    </div>
-
-    <!-- Footer -->
-    <div class="ep__footer">
-      <span>Perfil generado con</span>
-      <a href="/" class="ep__footer-brand">MetroApp</a>
-    </div>
-
-  </div>
+    </article>
+  </main>
 
 </div>

@@ -17,6 +17,7 @@ interface EmpresaPublica {
   instagram?: string;
   facebook?: string;
   tiktok?: string;
+  cuilCuit?: string;
   primaryColor?: string;
   secondaryColor?: string;
   secondaryColor2?: string;
@@ -40,7 +41,9 @@ export class EmpresaPublicaComponent implements OnInit {
   empresa: EmpresaPublica | null = null;
   loading = true;
   notFound = false;
-  copied = false;
+  copiedUrl = false;
+  copiedCuit = false;
+  copiedEmail = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -75,10 +78,9 @@ export class EmpresaPublicaComponent implements OnInit {
   }
 
   get gradientStyle(): string {
-    const c1 = this.empresa?.secondaryColor || '#1a3a6e';
-    const c2 = this.empresa?.secondaryColor2 || '#0a1f3c';
-    const angle = this.empresa?.gradientAngle || '135deg';
-    return `linear-gradient(${angle}, ${c1}, ${c2})`;
+    const primary = (this.empresa?.primaryColor || '#1D4ED8').replace('#', '');
+    const tint = `#${primary}33`; // color de empresa al ~20% sobre el navy oscuro
+    return `linear-gradient(135deg, #05101f 0%, #091a38 50%, ${tint} 100%)`;
   }
 
   abrirWhatsApp(): void {
@@ -88,18 +90,41 @@ export class EmpresaPublicaComponent implements OnInit {
   }
 
   copiarURL(): void {
-    navigator.clipboard.writeText(window.location.href).then(() => {
-      this.copied = true;
-      setTimeout(() => this.copied = false, 2500);
-    }).catch(() => {
-      const el = document.createElement('input');
-      el.value = window.location.href;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-      this.copied = true;
-      setTimeout(() => this.copied = false, 2500);
+    this.copiarAlPortapapeles(window.location.href, () => {
+      this.copiedUrl = true;
+      setTimeout(() => this.copiedUrl = false, 2500);
+    });
+  }
+
+  copiarCuit(): void {
+    if (!this.empresa?.cuilCuit) return;
+    this.copiarAlPortapapeles(this.empresa.cuilCuit, () => {
+      this.copiedCuit = true;
+      setTimeout(() => this.copiedCuit = false, 2500);
+    });
+  }
+
+  copiarEmail(): void {
+    if (!this.empresa?.email) return;
+    this.copiarAlPortapapeles(this.empresa.email, () => {
+      this.copiedEmail = true;
+      setTimeout(() => this.copiedEmail = false, 2500);
+    });
+  }
+
+  private copiarAlPortapapeles(text: string, onSuccess: () => void): void {
+    navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+      try {
+        const el = document.createElement('textarea');
+        el.value = text;
+        el.style.position = 'fixed';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        onSuccess();
+      } catch {}
     });
   }
 }

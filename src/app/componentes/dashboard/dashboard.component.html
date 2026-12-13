@@ -2927,7 +2927,7 @@
                       <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancelada
                     </span>
 
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 ms-auto">
                       <button class="btn btn-danger btn-xs px-3 py-1 cliente-card__action" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); empresa.id && solicitarConfirmacionEliminarEmpresa(empresa.id)"><i class="bi bi-trash3-fill" aria-hidden="true"></i></button>
 
                       <button class="btn btn-success btn-xs px-3 py-1 cliente-card__action" title="Editar" aria-label="Editar" *ngIf="empresa.id !== undefined" (click)="$event.stopPropagation(); editarEmpresa(empresa.id)"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
@@ -2938,7 +2938,14 @@
                         <i class="bi bi-palette-fill" aria-hidden="true"></i>
                       </button>
 
-                      <!-- boton ver perfil publico: pendiente mejora UI -->
+                      <a *ngIf="empresa.verificacion?.status === 'ACTIVE' && empresa.slug"
+                        [href]="'/empresa/' + empresa.slug"
+                        target="_blank" rel="noopener"
+                        class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__action--view"
+                        title="Ver perfil público verificado"
+                        aria-label="Ver perfil público">
+                        <i class="bi bi-globe2" aria-hidden="true"></i>
+                      </a>
                     </div>
 
                   </div>
