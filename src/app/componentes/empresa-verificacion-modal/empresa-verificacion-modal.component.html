@@ -171,7 +171,9 @@
         <h3 class="verif-modal__section-title">Elegí tu plan de verificación</h3>
         <p class="verif-modal__section-desc">La verificación confirma que tu empresa es real y confiable para tus clientes.</p>
 
-        <div class="verif-modal__plans">
+        <div *ngIf="pricesLoading" class="verif-modal__section-desc">Cargando precios para {{ currencyCode }}...</div>
+        <div *ngIf="!pricesLoading && !pricesList.length" class="verif-modal__section-desc">No se pudieron cargar los precios. Cerrá y volvé a abrir este formulario.</div>
+        <div class="verif-modal__plans" *ngIf="!pricesLoading && pricesList.length">
           <button
             *ngFor="let plan of pricesList; trackBy: trackByPlanMonths"
             type="button"
@@ -182,8 +184,9 @@
             <div class="verif-modal__plan-badge" *ngIf="plan.months === 12">MÁS POPULAR</div>
             <div class="verif-modal__plan-saving" *ngIf="plan.saving > 0">Ahorrás {{ plan.saving }}%</div>
             <div class="verif-modal__plan-months">{{ plan.months }} <small>meses</small></div>
-            <div class="verif-modal__plan-price">USD {{ plan.usd }}</div>
-            <div class="verif-modal__plan-per">≈ USD {{ (plan.usd / plan.months).toFixed(2) }}/mes</div>
+            <div class="verif-modal__plan-price">{{ currencySymbol }} {{ plan.local | number:'1.2-2' }}</div>
+            <div class="verif-modal__plan-per">≈ {{ currencySymbol }} {{ (plan.local! / plan.months) | number:'1.2-2' }}/mes</div>
+            <div class="verif-modal__plan-per">PayPal cobra USD {{ plan.usd | number:'1.2-2' }}</div>
             <div class="verif-modal__plan-check" *ngIf="selectedPlan === plan.months">
               <i class="bi bi-check2-circle"></i> Seleccionado
             </div>
@@ -215,7 +218,7 @@
         <h3 class="verif-modal__section-title">¿Cómo querés pagar?</h3>
         <div class="verif-modal__pay-summary">
           <span class="verif-modal__pay-empresa">{{ empresa?.name }}</span>
-          <span class="verif-modal__pay-pill">{{ selectedPlan }} meses · USD {{ selectedPlanPrice }}</span>
+          <span class="verif-modal__pay-pill">{{ selectedPlan }} meses · {{ currencySymbol }} {{ selectedPlanPrice | number:'1.2-2' }}</span>
         </div>
 
         <div class="verif-modal__payment-options">

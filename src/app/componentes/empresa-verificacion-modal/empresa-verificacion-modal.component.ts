@@ -62,7 +62,10 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   savingData = false;
   redirecting = false;
   redirectingTo = '';
-  pricesList: { months: 3 | 6 | 12; usd: number; saving: number }[] = [];
+  pricesList: { months: 3 | 6 | 12; usd: number; local: number | null; saving: number }[] = [];
+  currencyCode = 'USD';
+  currencySymbol = 'USD';
+  pricesLoading = true;
 
   // Campos editables step 1
   cuitEdit = '';
@@ -74,15 +77,19 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   readonly WHATSAPP_PHONE = '5491128634744';
 
   private buildPricesList(): void {
-    const p3  = this.limits?.precioVerif3mUsd  ?? 8;
-    const p6  = this.limits?.precioVerif6mUsd  ?? 14;
-    const p12 = this.limits?.precioVerif12mUsd ?? 21;
+    const p3  = this.limits?.precioVerif3mUsd;
+    const p6  = this.limits?.precioVerif6mUsd;
+    const p12 = this.limits?.precioVerif12mUsd;
+    if (p3 == null || p6 == null || p12 == null) {
+      this.pricesList = [];
+      return;
+    }
     const saving6  = Math.round(((p3 * 2) - p6)  / (p3 * 2)  * 100);
     const saving12 = Math.round(((p3 * 4) - p12) / (p3 * 4) * 100);
     this.pricesList = [
-      { months: 3,  usd: p3,  saving: 0 },
-      { months: 6,  usd: p6,  saving: Math.max(0, saving6) },
-      { months: 12, usd: p12, saving: Math.max(0, saving12) }
+      { months: 3,  usd: p3, local: null, saving: 0 },
+      { months: 6,  usd: p6, local: null, saving: Math.max(0, saving6) },
+      { months: 12, usd: p12, local: null, saving: Math.max(0, saving12) }
     ];
   }
 
@@ -91,7 +98,7 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   }
 
   get selectedPlanPrice(): number | undefined {
-    return this.pricesList.find(p => p.months === this.selectedPlan)?.usd;
+    return this.pricesList.find(p => p.months === this.selectedPlan)?.local ?? undefined;
   }
 
   get cuitEfectivo(): string {
@@ -128,12 +135,43 @@ export class EmpresaVerificacionModalComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.buildPricesList();
-    const paisName = localStorage.getItem('demoPais') || 'Argentina';
+  }
+
+  private loadPrices(): void {
+    this.pricesLoading = true;
+    const paisName = this.empresa?.pais || this.pais || localStorage.getItem('demoPais') || 'Argentina';
     this.adminService.getLimitsByPais(paisName).subscribe({
-      next: l => { this.limits = l; this.buildPricesList(); },
-      error: () => {}
+      next: l => {
+        this.limits = l;
+        this.currencyCode = l?.moneda || this.currencyForCountry(paisName);
+        this.currencySymbol = this.currencyCode;
+        this.buildPricesList();
+        if (!l || !this.pricesList.length || !this.currencyCode) {
+          this.pricesLoading = false;
+          return;
+        }
+        this.adminService.getFxRate(this.currencyCode).subscribe({
+          next: fx => {
+            if (fx) this.pricesList = this.pricesList.map(plan => ({
+              ...plan,
+              local: Math.round(plan.usd * fx.rate * 100) / 100
+            }));
+            this.pricesLoading = false;
+          },
+          error: () => { this.pricesLoading = false; }
+        });
+      },
+      error: () => { this.pricesLoading = false; }
     });
+  }
+
+  private currencyForCountry(country: string): string {
+    switch (country.trim().toUpperCase()) {
+      case 'AR': case 'ARGENTINA': return 'ARS';
+      case 'UY': case 'URUGUAY': return 'UYU';
+      case 'CO': case 'COLOMBIA': return 'COP';
+      default: return 'USD';
+    }
   }
 
   open(): void {
@@ -143,6 +181,7 @@ export class EmpresaVerificacionModalComponent implements OnInit {
     this.cuitEditError = '';
     this.logoEdit = '';
     this.savingData = false;
+    this.loadPrices();
     const element = this.modalElement?.nativeElement;
     if (!element) return;
     // Destruir instancia previa para garantizar opciones frescas
@@ -247,7 +286,7 @@ export class EmpresaVerificacionModalComponent implements OnInit {
     }).subscribe({
       next: (ev: any) => {
         this.loading = false;
-        const text = `Hola! Quiero verificar mi empresa *${this.empresa!.name}* en MetroApp.\nPlan: ${this.selectedPlan} meses — USD ${plan?.usd ?? ''}\nCUIT/RUT: ${this.empresa!.cuilCuit || '-'}`;
+        const text = `Hola! Quiero verificar mi empresa *${this.empresa!.name}* en MetroApp.\nPlan: ${this.selectedPlan} meses — ${this.currencyCode} ${plan?.local ?? ''} (referencia USD ${plan?.usd ?? ''})\nCUIT/RUT: ${this.empresa!.cuilCuit || '-'}`;
         window.open(`whatsapp://send?phone=${this.WHATSAPP_PHONE}&text=${encodeURIComponent(text)}`, '_blank');
         this.verificacionIniciada.emit(ev);
         this.hide();
