@@ -839,6 +839,16 @@ export class DatosDeTareasComponent implements OnInit {
     return { ...this.defaultColorScheme };
   }
 
+  get perfilPublicoUrl(): string | null {
+    if (!this.empresaSeleccionada?.slug) return null;
+    return window.location.origin + '/empresa/' + this.empresaSeleccionada.slug;
+  }
+
+  get perfilPublicoDisplayUrl(): string | null {
+    if (!this.empresaSeleccionada?.slug) return null;
+    return window.location.host + '/empresa/' + this.empresaSeleccionada.slug;
+  }
+
   // Mantener compatibilidad con código existente
   async descargarPresupuesto() {
     this.showDownloadModal = true;

@@ -2941,6 +2941,7 @@
                       <a *ngIf="empresa.verificacion?.status === 'ACTIVE' && empresa.slug"
                         [href]="'/empresa/' + empresa.slug"
                         target="_blank" rel="noopener"
+                        (click)="$event.stopPropagation()"
                         class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__action--view"
                         title="Ver perfil público verificado"
                         aria-label="Ver perfil público">

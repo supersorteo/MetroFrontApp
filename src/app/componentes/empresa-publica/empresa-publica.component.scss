@@ -512,16 +512,8 @@
   flex-shrink: 0;
 }
 
-.ep-btn--whatsapp {
-  background: #25d366;
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(37,211,102,0.35);
-
-  &:hover {
-    background: #1ebe5d;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(37,211,102,0.45);
-  }
+.ep-btn--wa {
+  .ep-btn__icon { color: #25d366; }
 }
 
 .ep-btn--share {

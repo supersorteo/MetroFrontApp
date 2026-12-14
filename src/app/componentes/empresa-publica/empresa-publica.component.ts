@@ -86,7 +86,7 @@ export class EmpresaPublicaComponent implements OnInit {
   abrirWhatsApp(): void {
     if (!this.empresa?.phone) return;
     const phone = this.empresa.phone.replace(/\D/g, '');
-    window.open(`https://wa.me/${phone}`, '_blank');
+    window.location.href = `whatsapp://send?phone=${phone}`;
   }
 
   copiarURL(): void {
