@@ -619,6 +619,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.route.navigate([`/editar-empresa`, id]);
   }
 
+  private verifModalSubs: { unsubscribe(): void }[] = [];
+
   abrirVerificacion(empresa: Empresa, event: Event): void {
     event.stopPropagation();
     if (!this.verificacionModal) return;
@@ -632,15 +634,18 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       pais: localStorage.getItem('demoPais') || 'Argentina',
       slug: empresa.slug
     };
-    this.verificacionModal.datosActualizados.subscribe((payload: EmpresaVerifDatosActualizados) => {
-      this.onVerifDatosActualizados(payload, empresa);
-    });
-    this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' }) => {
-      this.onVerifCheckout(sel, empresa);
-    });
-    this.verificacionModal.verificacionIniciada.subscribe((ev: EmpresaVerificacion) => {
-      this.onVerifIniciada(ev, empresa);
-    });
+    this.verifModalSubs.forEach(s => s.unsubscribe());
+    this.verifModalSubs = [
+      this.verificacionModal.datosActualizados.subscribe((payload: EmpresaVerifDatosActualizados) => {
+        this.onVerifDatosActualizados(payload, empresa);
+      }),
+      this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' }) => {
+        this.onVerifCheckout(sel, empresa);
+      }),
+      this.verificacionModal.verificacionIniciada.subscribe((ev: EmpresaVerificacion) => {
+        this.onVerifIniciada(ev, empresa);
+      })
+    ];
     // Cerrar listaEmpresasModal antes de abrir verifModal para evitar
     // el problema de modales Bootstrap apilados que interceptan clicks
     const listaEl = document.getElementById('listaEmpresasModal');
@@ -659,7 +664,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       logoUrl:  payload.logoUrl  ?? empresaRef.logoUrl,
     };
     this.empresaService.updateEmpresa(empresaRef.id!, updated).subscribe({
-      error: () => {}
+      next: () => payload.ack?.(true),
+      error: () => {
+        payload.ack?.(false);
+        this.uiDialog.error({ title: 'Error', text: 'No se pudieron guardar los datos de la empresa. Intentá nuevamente.' });
+      }
     });
   }
 
@@ -722,6 +731,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  private limpiarParamsRetornoPago(): void {
+    this.route.navigate([], { relativeTo: this.activatedRoute, queryParams: {}, replaceUrl: true });
+  }
+
   private manejarRetornoVerifMp(externalId: string, paymentId?: string): void {
     this.verificacionPaymentService.getStatus(externalId, paymentId).subscribe({
       next: res => {
@@ -730,9 +743,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           if (this.userCode) this.empresaStore.init(this.userCode);
         } else if (res.status === 'REJECTED') {
           this.uiDialog.error({ title: 'Pago rechazado', text: 'El pago no fue aprobado. Por favor intentá nuevamente.' });
+        } else {
+          this.uiDialog.success({ title: 'Pago en proceso', text: 'Estamos esperando la confirmación de Mercado Pago. Tu verificación se activará automáticamente al acreditarse.' });
         }
       },
-      error: () => {}
+      error: () => this.uiDialog.error({ title: 'No pudimos confirmar el pago', text: 'Si ya pagaste, tu verificación se activará en unos minutos. Si no, contactanos por WhatsApp.' })
     });
   }
 
@@ -767,7 +782,12 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       cancelText: 'No'
     }).then(ok => {
       if (!ok) return;
-      this.verifService.eliminar(empresa.id!).subscribe({
+      const verifId = empresa.verificacion?.id;
+      if (!verifId) {
+        this.uiDialog.error({ title: 'Error', text: 'No se pudo identificar la verificación.' });
+        return;
+      }
+      this.verifService.eliminar(verifId).subscribe({
         next: () => {
           const idx = this.empresas.findIndex(e => e.id === empresa.id);
           if (idx >= 0) {
@@ -944,6 +964,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   empresaLogoUrls: Record<string, string> = {};
   trialMode: boolean = false;
   mensajeBurbuja = '';
+  showAnuncioToast = false;
+  private readonly ANUNCIO_DISMISSED_KEY = 'metro_anuncio_dismissed';
   // private publicEventSource: EventSource | null = null; // SSE reemplazado por polling
   private mensajeInterval: ReturnType<typeof setInterval> | null = null;
   showPremiumCta: boolean = false;
@@ -1560,11 +1582,13 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
       const verifExt = params['verif_ext'];
       const verifPid = params['payment_id'];
       if (verifExt) {
+        this.limpiarParamsRetornoPago();
         setTimeout(() => this.manejarRetornoVerifMp(verifExt, verifPid), 500);
       }
       const ppExt = params['verif_pp_ext'];
       const ppToken = params['token'];
       if (ppExt && ppToken) {
+        this.limpiarParamsRetornoPago();
         setTimeout(() => this.manejarRetornoVerifPayPal(ppExt, ppToken), 500);
       }
     });
@@ -2888,8 +2912,22 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
   private cargarMensajeDashboard(): void {
     this.adminService.getMensajeBurbuja('argentina').subscribe(msg => {
-      this.mensajeBurbuja = this.resolverMes(msg);
+      const resolved = this.resolverMes(msg);
+      this.mensajeBurbuja = resolved;
+      try {
+        const dismissed = localStorage.getItem(this.ANUNCIO_DISMISSED_KEY) ?? '';
+        if (resolved && resolved !== dismissed) {
+          this.showAnuncioToast = true;
+        }
+      } catch {}
     });
+  }
+
+  cerrarAnuncioToast(): void {
+    try {
+      localStorage.setItem(this.ANUNCIO_DISMISSED_KEY, this.mensajeBurbuja);
+    } catch {}
+    this.showAnuncioToast = false;
   }
 
   // private suscribirMensajePublico(): void { // SSE reemplazado por polling

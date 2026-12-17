@@ -36,6 +36,7 @@ export interface EmpresaVerifDatosActualizados {
   empresaId: number;
   cuilCuit?: string;
   logoUrl?: string;
+  ack?: (ok: boolean) => void;
 }
 
 @Component({
@@ -235,10 +236,13 @@ export class EmpresaVerificacionModalComponent implements OnInit {
           payload.logoUrl = this.logoEdit;
           this.empresa = { ...this.empresa!, logoUrl: this.logoEdit };
         }
-        this.datosActualizados.emit(payload);
-        // Dar tiempo al padre para completar el update antes de avanzar
-        await new Promise(r => setTimeout(r, 400));
+        const ok = await new Promise<boolean>(resolve => {
+          const timer = setTimeout(() => resolve(false), 8000);
+          payload.ack = (result: boolean) => { clearTimeout(timer); resolve(result); };
+          this.datosActualizados.emit(payload);
+        });
         this.savingData = false;
+        if (!ok) return;
       }
       this.step = 2;
     } else if (this.step === 2 && this.selectedPlan) {

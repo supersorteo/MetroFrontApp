@@ -27,6 +27,7 @@ interface AccessCode {
   remainingTime?: string;
   disabled?: boolean;
   maxDevices?: number | null;
+  empresaCount?: number;
 }
 
 @Component({

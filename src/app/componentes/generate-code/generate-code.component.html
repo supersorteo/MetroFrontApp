@@ -280,6 +280,7 @@
               <th>Provincia</th>
               <th>F. Registro</th>
               <th>Vigente</th>
+              <th>Empresas</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -308,6 +309,7 @@
                   {{ item.remainingTime || '—' }}
                 </span>
               </td>
+              <td class="td--count">{{ item.empresaCount ?? 0 }}</td>
               <td>
                 <div class="row-actions">
                   <button class="ra-btn ra-btn--copy" title="Copiar" (click)="copyToClipboard(item.code)">
@@ -362,7 +364,7 @@
             </tr>
             </ng-container>
             <tr *ngIf="filteredCodes.length === 0">
-              <td colspan="7" class="td--empty">No hay códigos para mostrar</td>
+              <td colspan="8" class="td--empty">No hay códigos para mostrar</td>
             </tr>
           </tbody>
         </table>

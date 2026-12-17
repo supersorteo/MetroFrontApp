@@ -254,8 +254,13 @@
 
     <ul class="list-unstyled d-flex flex-column align-items-center">
 
-      <li class="w-100 mt-2 text-center">
+      <li class="w-100 anuncio-sidebar" *ngIf="mensajeBurbuja">
+        <div class="anuncio-sidebar__icon"><i class="bi bi-megaphone-fill" aria-hidden="true"></i></div>
+        <span class="anuncio-sidebar__texto">{{ mensajeBurbuja }}</span>
+      </li>
 
+      <!-- METRO versión anterior — comentado temporalmente
+      <li class="w-100 mt-2 text-center">
         <a
           class="btn btn-outline-primary btn-block w-100 previous-version-sidebar-link"
           href="https://metro-legacy-compat.droldan.chatgpt.site"
@@ -264,8 +269,8 @@
           <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
           METRO versión anterior
         </a>
-
       </li>
+      -->
 
       <li class="w-100 mt-2 text-center" *ngIf="!trialMode">
         <a
@@ -1304,11 +1309,15 @@
 
   <div class="card dashboard-card">
 
-  <div class="dashboard-anuncio" *ngIf="mensajeBurbuja">
-    <div class="dashboard-anuncio__icon">
+  <div class="anuncio-toast" *ngIf="showAnuncioToast && mensajeBurbuja" role="alert" aria-live="polite">
+    <span class="anuncio-toast__pulse"></span>
+    <div class="anuncio-toast__icon-wrap">
       <i class="bi bi-megaphone-fill" aria-hidden="true"></i>
     </div>
-    <p class="dashboard-anuncio__texto">{{ mensajeBurbuja }}</p>
+    <p class="anuncio-toast__texto">{{ mensajeBurbuja }}</p>
+    <button class="anuncio-toast__close" (click)="cerrarAnuncioToast()" aria-label="Cerrar">
+      <i class="bi bi-x-lg"></i>
+    </button>
   </div>
 
 <div class="card table-card mt-2 mb-3">

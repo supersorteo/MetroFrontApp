@@ -31,6 +31,7 @@ export interface Empresa {
   tableBodyColor?: string;
   slug?: string;
   verificacion?: {
+    id?: number;
     status: string;
     startsAt?: string;
     expiresAt?: string;
