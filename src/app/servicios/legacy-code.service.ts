@@ -11,8 +11,10 @@ export interface LegacyCodeDTO {
   fechaVencimiento: string | null;
   fechaCreacion: string | null;
   claimed: boolean;
+  migrated?: boolean;
   claimedByEmail: string | null;
   claimedAt: string | null;
+  expired?: boolean;
   disabled?: boolean;
   maxDevices?: number | null;
 }

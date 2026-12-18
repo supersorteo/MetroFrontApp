@@ -34,7 +34,15 @@
               <ul>
                 <li>
                   <span>Empresa</span>
-                  <strong>{{ presupuesto.empresa?.name || 'Sin empresa' }}</strong>
+                  <strong>
+                    {{ presupuesto.empresa?.name || 'Sin empresa' }}
+                    <img *ngIf="getEmpresaVerificacion(presupuesto.empresa?.id)?.status === 'ACTIVE'"
+                         src="assets/badges/verificacion.webp"
+                         width="22" height="22" loading="lazy"
+                         alt="Empresa Verificada MetroApp"
+                         title="Empresa Verificada MetroApp"
+                         class="ms-1 align-middle">
+                  </strong>
                 </li>
                 <li>
                   <span>Cliente</span>
@@ -90,7 +98,7 @@
       }
       <img
         class="empty-state__sprite"
-        src="assets/archi-explicando-presupuestos.webp"
+        [src]="'assets/archi-explicando-presupuestos.webp' | assetUrl"
         alt="Archi explicando cómo guardar presupuestos"
       />
       <p class="empty-state__hint">Todavía no hay presupuestos guardados para este cliente.</p>

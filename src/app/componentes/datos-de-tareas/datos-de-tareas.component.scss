@@ -176,6 +176,49 @@
   i { font-size: 11px; }
 }
 
+.company-card__verif-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+
+  img {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.18));
+  }
+}
+
+.company-card__public-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1D4ED8;
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid rgba(29, 78, 216, 0.25);
+  background: rgba(29, 78, 216, 0.06);
+  transition: background 0.15s;
+  font-family: inherit;
+  line-height: 1;
+  word-break: break-all;
+
+  i { font-size: 12px; flex-shrink: 0; }
+
+  span { font-size: 10px; }
+
+  &:hover {
+    background: rgba(29, 78, 216, 0.12);
+    text-decoration: none;
+  }
+}
+.company-card__verif-until {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
 /* ---- TARJETA CLIENTE ---- */
 .client-card {
   background: #fff;

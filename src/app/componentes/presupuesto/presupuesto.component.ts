@@ -30,6 +30,7 @@ interface EmpresaData {
   tableColor?: string;
   tableTextColor?: string;
   tableBodyColor?: string;
+  verificacion?: { status: string } | null;
 }
 
 interface ClienteData {
@@ -115,7 +116,8 @@ export class PresupuestoComponent implements OnInit {
           textColor: empresa.textColor || '#333333',
           tableColor: empresa.tableColor || '#343a40',
           tableTextColor: empresa.tableTextColor || '#ffffff',
-          tableBodyColor: empresa.tableBodyColor || '#ffffff'
+          tableBodyColor: empresa.tableBodyColor || '#ffffff',
+          verificacion: empresa.verificacion ?? null
         };
         this.logoUrl = empresa.logoUrl || '';
       } catch {}
@@ -180,7 +182,8 @@ export class PresupuestoComponent implements OnInit {
       textColor: empresa.textColor || '#333333',
       tableColor: empresa.tableColor || '#343a40',
       tableTextColor: empresa.tableTextColor || '#ffffff',
-      tableBodyColor: empresa.tableBodyColor || '#ffffff'
+      tableBodyColor: empresa.tableBodyColor || '#ffffff',
+      verificacion: empresa.verificacion ?? null
     };
     this.logoUrl = empresa.logoUrl || '';
 

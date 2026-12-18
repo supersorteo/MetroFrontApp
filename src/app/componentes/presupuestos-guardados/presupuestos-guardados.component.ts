@@ -10,6 +10,7 @@ import { OfflineLocalStoreService } from '../../servicios/offline-local-store.se
 import { AppToastService } from '../../servicios/app-toast.service';
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { PrecioArgentinoPipe, formatPrecioArgentino } from '../../pipes/precio-argentino.pipe';
+import { AssetUrlPipe } from '../../pipes/asset-url.pipe';
 import { MembershipLimits } from '../../servicios/membership-limits.service';
 
 declare const html2pdf: any;
@@ -17,7 +18,7 @@ declare const html2pdf: any;
 @Component({
   selector: 'app-presupuestos-guardados',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, PrecioArgentinoPipe],
+  imports: [CommonModule, FormsModule, DatePipe, PrecioArgentinoPipe, AssetUrlPipe],
   templateUrl: './presupuestos-guardados.component.html',
   styleUrl: './presupuestos-guardados.component.scss'
 })
@@ -31,10 +32,18 @@ export class PresupuestosGuardadosComponent implements OnInit, OnChanges {
   @Input() tareasActuales: UserTarea[] = [];
   @Input() clienteActual: Cliente | null = null;
   @Input() empresaActual: Empresa | null = null;
+  @Input() empresas: Empresa[] = [];
   @Input() tareasDelCliente: UserTarea[] = [];
   @Input() presupuestoCargado: SavedPresupuesto | null = null;
   @Input() userCode: string = '';
   @Input() membershipLimits: MembershipLimits | null = null;
+
+  private _verificacionMap = new Map<number, Empresa['verificacion']>();
+
+  getEmpresaVerificacion(id?: number): Empresa['verificacion'] {
+    if (!id) return null;
+    return this._verificacionMap.get(id) ?? null;
+  }
 
   @Output() cargarPresupuesto = new EventEmitter<SavedPresupuesto>();
   @Output() presupuestoEliminado = new EventEmitter<SavedPresupuesto>();
@@ -76,6 +85,14 @@ export class PresupuestosGuardadosComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['userCode']) {
       this.cargarPresupuestos();
+    }
+
+    if (changes['empresas']) {
+      this._verificacionMap = new Map(
+        this.empresas
+          .filter(e => e.id != null)
+          .map(e => [e.id!, e.verificacion])
+      );
     }
 
     if (this.presupuestoCargado?.id) {
@@ -420,7 +437,12 @@ export class PresupuestosGuardadosComponent implements OnInit, OnChanges {
   }
 
   async verPresupuesto(presupuesto: SavedPresupuesto): Promise<void> {
-    const preview = { presupuesto, empresa: presupuesto.empresa || this.empresaActual, cliente: presupuesto.cliente, tareas: presupuesto.tareas, name: presupuesto.name, budgetDate: presupuesto.createdAt ? presupuesto.createdAt.split('T')[0] : '' };
+    let empresa: Empresa | null | undefined = presupuesto.empresa || this.empresaActual;
+    if (empresa?.id) {
+      const full = this.empresas.find(e => e.id === empresa!.id);
+      if (full) empresa = full;
+    }
+    const preview = { presupuesto, empresa, cliente: presupuesto.cliente, tareas: presupuesto.tareas, name: presupuesto.name, budgetDate: presupuesto.createdAt ? presupuesto.createdAt.split('T')[0] : '' };
     await this.localStore.setState('budget:active-preview', preview);
     localStorage.setItem('selectedEmpresa', JSON.stringify(preview.empresa));
     localStorage.setItem('selectedCliente', JSON.stringify(preview.cliente));

@@ -1,5 +1,8 @@
 # See http://help.github.com/ignore-files/ for more about ignoring files.
 
+# Assets fuera del build (referencia local, no entran en Firebase)
+/promo-assets
+
 # Compiled output
 /dist
 /tmp
@@ -40,3 +43,20 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase cache
+.firebase/
+
+# Archivos temporales con rutas en el nombre
+C*UsersLeo*
+
+# Claude Code
+.claude/
+
+# Plans and scripts (local only)
+plan/
+scripts/
+
+# Docs generados localmente
+docs/plan-*.md
+docs/tours-*.md

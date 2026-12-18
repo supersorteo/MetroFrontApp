@@ -5,7 +5,7 @@ import { Component, ElementRef, OnDestroy, OnInit, Renderer2, ViewChild } from '
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { AccessCodeService } from '../../servicios/access-code.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProvinciaService } from '../../servicios/provincia.service';
 import { MembershipPaymentService } from '../../servicios/membership-payment.service';
 import { PayPalPaymentService } from '../../servicios/paypal-payment.service';
@@ -36,7 +36,7 @@ interface Country {
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule, AssetUrlPipe],
+  imports: [CommonModule, FormsModule, NgSelectModule, AssetUrlPipe, RouterLink],
 
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
@@ -81,7 +81,7 @@ export class LoginComponent implements OnInit, OnDestroy {
    { nombre: 'Colombia', codigo: 'CO', flag: 'https://flagcdn.com/co.svg' },
    { nombre: 'Uruguay', codigo: 'UY', flag: 'https://flagcdn.com/uy.svg' }
   ];
-  private readonly unavailableCountries = new Set(['colombia', 'uruguay']);
+  private readonly unavailableCountries = new Set(['colombia']);
   membershipCountries: MembershipCountryOption[] = [];
   purchaseCountryCode: string | null = null;
   purchasePlanMonths: number | null = 3;
@@ -115,6 +115,11 @@ export class LoginComponent implements OnInit, OnDestroy {
   adminLoginError = '';
   showAdminPassword = false;
 
+  archiBubbleMessage = '';
+  private readonly MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+    'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  private mensajeInterval: ReturnType<typeof setInterval> | null = null;
+
   @ViewChild('exampleModal') exampleModal!: ElementRef;
 
 constructor(private authService: AuthService,
@@ -144,6 +149,21 @@ constructor(private authService: AuthService,
    * La cookie solo puede leerse cuando la nueva versión está publicada en
    * el mismo origen que www.metroapp.site.
    */
+  cargarMensajeBurbuja(): void {
+    this.adminService.getMensajeBurbuja('argentina').subscribe(mensaje => {
+      this.archiBubbleMessage = this.resolverMes(mensaje);
+    });
+  }
+
+  resolverMes(mensaje: string): string {
+    const mes = this.MESES_ES[new Date().getMonth()];
+    return (mensaje || '').replace('{mes}', mes);
+  }
+
+  private iniciarPollingMensaje(): void {
+    this.mensajeInterval = setInterval(() => this.cargarMensajeBurbuja(), 60_000);
+  }
+
   private getLegacyAccessCodeFromCookie(): string {
     if (typeof document === 'undefined') {
       return '';
@@ -220,6 +240,7 @@ constructor(private authService: AuthService,
   ngOnDestroy(): void {
     this.restoreManifest();
     if (this.codeInputDebounceTimer) clearTimeout(this.codeInputDebounceTimer);
+    if (this.mensajeInterval) clearInterval(this.mensajeInterval);
   }
 
   ngOnInit(): void {
@@ -229,6 +250,9 @@ constructor(private authService: AuthService,
       url: 'https://metroapp.site/'
     });
     this.loadMembershipCatalog();
+    this.cargarMensajeBurbuja();
+    // this.suscribirEventosPublicos(); // SSE reemplazado por polling
+    this.iniciarPollingMensaje();
     const legacyCode = this.getLegacyAccessCodeFromCookie();
     const lastCode = localStorage.getItem('lastLoginCode');
     if (legacyCode) {
@@ -257,7 +281,9 @@ constructor(private authService: AuthService,
         this.loginStep = 'adminCountry';
       }
       const step = params.get('step');
-      if (step === 'join') {
+      if (step === 'demo') {
+        this.loginStep = 'demoCountry';
+      } else if (step === 'join') {
         this.loginStep = 'join';
       } else if (step === 'register') {
         this.loginStep = 'register';
@@ -340,6 +366,12 @@ login(): void {
       if (serverMsg === 'Código no encontrado') {
         this.legacyCodeService.checkCode(this.code).subscribe(legacy => {
           if (legacy) {
+            if (legacy.expired) {
+              this.uiDialog.info({
+                title: 'Código vencido',
+                text: 'Tu código MetroApp está vencido. Al activarlo, tu cuenta quedará activa pero con acceso limitado. Algunas funciones no estarán disponibles hasta renovar tu suscripción.'
+              });
+            }
             this.legacyData = legacy;
             this.email = '';
             this.telefono = '';
@@ -473,7 +505,10 @@ registerLegacy(): void {
         }).subscribe({
           next: response => {
             this.uiDialog.success({ title: '¡Éxito!', text: response.message });
+            const registeredCode = this.code;
             this.clearForm();
+            this.code = registeredCode;
+            localStorage.setItem('lastLoginCode', registeredCode);
             this.loginStep = 'login';
           },
           error: err => {
@@ -658,6 +693,12 @@ registerLegacy(): void {
         // No existe en la tabla regular → verificar si es legacy
         this.legacyCodeService.checkCode(normalized).subscribe(legacy => {
           if (legacy) {
+            if (legacy.expired) {
+              this.uiDialog.info({
+                title: 'Código vencido',
+                text: 'Tu código MetroApp está vencido. Al activarlo, tu cuenta quedará activa pero con acceso limitado. Algunas funciones no estarán disponibles hasta renovar tu suscripción.'
+              });
+            }
             this.legacyData = legacy;
             this.email = '';
             this.registerPhonePrefix = '+549';
@@ -936,7 +977,7 @@ pedirCodigoPorWhatsApp(): void {
       });
     }
 
-    startMembershipCheckout(): void {
+    async startMembershipCheckout(): Promise<void> {
       const validation = validateMembershipCheckoutForm(
         this.purchaseCheckoutForm,
         this.selectedMembershipCountry?.nombre || null
@@ -954,8 +995,19 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingCheckout = true;
+      const mpSourceCode   = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const mpCurrentEmail = (localStorage.getItem('userEmail') || '').trim().toLowerCase();
+      const mpPayerEmail   = (this.purchaseCheckoutForm.payerEmail || '').trim().toLowerCase();
+      if (mpSourceCode && mpSourceCode !== 'demo' && mpCurrentEmail && mpCurrentEmail !== mpPayerEmail) {
+        this.uiDialog.error({
+          title: 'Email diferente al de tu cuenta',
+          text: `El email ingresado (${mpPayerEmail}) no corresponde a tu cuenta actual (${mpCurrentEmail}). Para renovar tu cuenta usá ese email. Si querés crear una cuenta nueva, primero cerrá sesión.`
+        });
+        this.isStartingCheckout = false;
+        return;
+      }
       this.membershipPaymentService.createCheckout(
-        buildMembershipCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`)
+        buildMembershipCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, mpSourceCode !== 'demo' ? mpSourceCode : undefined)
       ).subscribe({
         next: (order) => {
           this.isStartingCheckout = false;
@@ -973,7 +1025,7 @@ pedirCodigoPorWhatsApp(): void {
       });
     }
 
-    startPayPalCheckout(): void {
+    async startPayPalCheckout(): Promise<void> {
       const validation = validateMembershipCheckoutForm(
         this.purchaseCheckoutForm,
         this.selectedMembershipCountry?.nombre || null
@@ -991,8 +1043,19 @@ pedirCodigoPorWhatsApp(): void {
       }
 
       this.isStartingPayPal = true;
+      const ppSourceCode   = this.expiredCode || localStorage.getItem('userCode') || undefined;
+      const ppCurrentEmail = (localStorage.getItem('userEmail') || '').trim().toLowerCase();
+      const ppPayerEmail   = (this.purchaseCheckoutForm.payerEmail || '').trim().toLowerCase();
+      if (ppSourceCode && ppSourceCode !== 'demo' && ppCurrentEmail && ppCurrentEmail !== ppPayerEmail) {
+        this.uiDialog.error({
+          title: 'Email diferente al de tu cuenta',
+          text: `El email ingresado (${ppPayerEmail}) no corresponde a tu cuenta actual (${ppCurrentEmail}). Para renovar tu cuenta usá ese email. Si querés crear una cuenta nueva, primero cerrá sesión.`
+        });
+        this.isStartingPayPal = false;
+        return;
+      }
       this.payPalPaymentService.createCheckout(
-        buildPayPalCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`)
+        buildPayPalCheckoutPayload(this.purchaseCheckoutForm, `${window.location.origin}/payment-result`, ppSourceCode !== 'demo' ? ppSourceCode : undefined)
       ).subscribe({
         next: (order) => {
           this.isStartingPayPal = false;

@@ -4,9 +4,14 @@ import { AuthLoggedGuard } from './guard/auth-logged.guard';
 import { AdminGuard } from './guard/admin.guard';
 
 export const routes: Routes = [
-  // Eager: login y payment-result se necesitan de inmediato
   {
     path: '',
+    loadComponent: () =>
+      import('./componentes/landing/landing.component').then(m => m.LandingComponent),
+    canActivate: [AuthLoggedGuard]
+  },
+  {
+    path: 'login',
     loadComponent: () =>
       import('./componentes/login/login.component').then(m => m.LoginComponent),
     canActivate: [AuthLoggedGuard]
@@ -59,6 +64,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./componentes/ofrecimiento-laboral/ofrecimiento-laboral.component').then(m => m.OfrecimientoLaboralComponent)
   },
+  {
+    path: 'empresa/:slug',
+    loadComponent: () =>
+      import('./componentes/empresa-publica/empresa-publica.component').then(m => m.EmpresaPublicaComponent)
+  },
 
-  { path: '**', redirectTo: '', pathMatch: 'full' }
+  { path: '**', redirectTo: '/', pathMatch: 'full' }
 ];

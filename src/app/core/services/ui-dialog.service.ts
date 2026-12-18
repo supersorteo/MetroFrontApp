@@ -23,6 +23,17 @@ export interface MessageDialogConfig {
   icon?: SweetAlertIcon;
 }
 
+export interface InputPromptConfig {
+  title: string;
+  text?: string;
+  placeholder?: string;
+  confirmText?: string;
+  cancelText?: string;
+  tone?: DialogTone;
+  required?: boolean;
+  maxLength?: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -79,6 +90,45 @@ export class UiDialogService {
       tone: 'warning',
       icon: 'warning'
     });
+  }
+
+  /** Muestra un modal con textarea; retorna el texto ingresado o null si se canceló */
+  inputPrompt(config: InputPromptConfig): Promise<string | null> {
+    const options = this.buildBaseOptions(config.tone ?? 'primary', {
+      title: config.title,
+      text: config.text,
+      icon: undefined,
+      input: 'textarea',
+      inputPlaceholder: config.placeholder ?? '',
+      showCancelButton: true,
+      confirmButtonText: config.confirmText ?? 'Confirmar',
+      cancelButtonText: config.cancelText ?? 'Cancelar',
+      reverseButtons: true,
+      inputAttributes: {
+        maxlength: String(config.maxLength ?? 500),
+        style: 'resize:vertical;min-height:100px'
+      },
+      customClass: {
+        popup: `app-dialog-popup app-dialog--${config.tone ?? 'primary'}`,
+        title: 'app-dialog-title',
+        htmlContainer: 'app-dialog-html',
+        actions: 'app-dialog-actions',
+        confirmButton: 'app-dialog-confirm',
+        cancelButton: 'app-dialog-cancel',
+        input: 'app-dialog-textarea'
+      },
+      preConfirm: (value: string) => {
+        if (config.required && !value?.trim()) {
+          Swal.showValidationMessage('Este campo es requerido');
+          return false;
+        }
+        return value?.trim() ?? '';
+      }
+    });
+
+    return Swal.fire(options).then(result =>
+      result.isConfirmed ? (result.value as string) : null
+    );
   }
 
   confirmLogout(): Promise<boolean> {

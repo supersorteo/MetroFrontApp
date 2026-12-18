@@ -29,6 +29,13 @@ export interface Empresa {
   infoBoxColorHex?: string;
   infoBoxOpacity?: number;
   tableBodyColor?: string;
+  slug?: string;
+  verificacion?: {
+    id?: number;
+    status: string;
+    startsAt?: string;
+    expiresAt?: string;
+  } | null;
 }
 
 @Injectable({ providedIn: 'root' })

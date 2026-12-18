@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, map, Observable, of, throwError } from 'rxjs';
 import { AUTH_API_URL } from '../core/api/api.config';
+import { environment } from '../../environments/environment';
 import { extractApiErrorMessage } from '../core/http/api-error.util';
 import { metroDB } from './metro-db.service';
 
@@ -282,6 +283,11 @@ export class AuthService {
       .pipe(catchError(this.handleError1));
   }
 
+  updateCodeEmail(code: string, email: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/codes/${code}`, { email })
+      .pipe(catchError(this.handleError1));
+  }
+
   registerSession(code: string): Observable<{ sessionToken: string | null }> {
     const deviceId = this.getOrCreateDeviceId();
     return this.http.post<{ sessionToken: string }>(
@@ -327,6 +333,16 @@ export class AuthService {
       .pipe(catchError(() => of(null)));
   }
 
+  getAdminEventSource(): EventSource {
+    const token = environment.adminSseToken;
+    const url = token ? `${this.apiUrl}/admin/events?token=${encodeURIComponent(token)}` : `${this.apiUrl}/admin/events`;
+    return new EventSource(url);
+  }
+
+  getPublicEventSource(): EventSource {
+    return new EventSource(`${this.apiUrl}/public/events`);
+  }
+
   terminateAllSessions(code: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/codes/${code}/sessions`)
       .pipe(catchError(this.handleError1));
@@ -343,6 +359,11 @@ export class AuthService {
   updatePreferences(code: string, selectedEmpresaId: number | null, selectedClienteId: number | null): Observable<any> {
     return this.http.patch<any>(`${this.apiUrl}/codes/${code}/preferences`, { selectedEmpresaId, selectedClienteId })
       .pipe(catchError(() => of(null)));
+  }
+
+  getCodeStatus(code: string): Observable<{ code: string; fechaVencimiento: string }> {
+    return this.http.get<{ code: string; fechaVencimiento: string }>(`${this.apiUrl}/codes/${code}/status`)
+      .pipe(catchError(() => of({ code, fechaVencimiento: '' })));
   }
 }
 

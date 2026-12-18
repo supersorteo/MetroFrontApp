@@ -723,6 +723,12 @@ function construirResumenesDesdeHistorial(
 })
 export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
   readonly categorias = CATEGORIAS;
+  readonly DEMO_ENABLED_SECTION = '__demo_enabled__';
+
+  get categoriasParaRenderizar(): string[] {
+    if (!this.isTrialMode) return [...this.categorias];
+    return [this.DEMO_ENABLED_SECTION, ...this.categorias];
+  }
   readonly isTrialMode = localStorage.getItem('trialMode') === 'true';
   readonly userCode = (localStorage.getItem('userCode') || '').trim();
   readonly userEmail = (localStorage.getItem('userEmail') || '').trim();
@@ -749,6 +755,10 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
     if (!raw) return null;
     try { return JSON.parse(raw) as MembershipUserData; } catch { return null; }
   })();
+  get membershipSourceCode(): string | undefined {
+    const uc = localStorage.getItem('userCode');
+    return uc && uc !== 'demo' ? uc : undefined;
+  }
   @ViewChild(MembershipModalComponent) private membershipModal?: MembershipModalComponent;
   ultimasTareasOpen = signal(false);
   historialOpen = signal(false);
@@ -784,7 +794,9 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
   ] as const;
   noMostrarBienvenida = signal(this.isPremiumMode && localStorage.getItem(this.welcomeDismissedStorageKey) === 'true');
   welcomeModalOpen = signal(false);
-  tareasVisibles = signal<Tarea[]>(this.isTrialMode ? cargarTareasDemoDesdeStorage() : TAREAS);
+  tareasVisibles = signal<Tarea[]>(TAREAS);
+  private readonly tareasHabilitadasIds: Set<number> | null =
+    this.isTrialMode ? new Set(cargarTareasDemoDesdeStorage().map(t => t.id)) : null;
   ultimasTareas = signal<TareaResumen[]>([]);
   historialCalculos = signal<CalculoMaterialGuardado[]>([]);
   saveStatus = signal<Record<number, SaveStatus | undefined>>({});
@@ -859,6 +871,12 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
   }
 
   filteredByCategoria(cat: string): Tarea[] {
+    if (cat === this.DEMO_ENABLED_SECTION) {
+      return this.filteredTasks().filter(t => this.isTareaHabilitada(t.id));
+    }
+    if (this.isTrialMode) {
+      return this.filteredTasks().filter(t => t.categoria === cat && !this.isTareaHabilitada(t.id));
+    }
     return this.filteredTasks().filter(t => t.categoria === cat);
   }
 
@@ -891,7 +909,18 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
     });
   }
 
+  isTareaHabilitada(id: number): boolean {
+    return this.tareasHabilitadasIds === null || this.tareasHabilitadasIds.has(id);
+  }
+
   calcular(tarea: Tarea): void {
+    if (this.isTrialMode && !this.isTareaHabilitada(tarea.id)) {
+      this.toast.warning(
+        'Esta tarea no está disponible en el plan de prueba. Solo puedes usar las 3 tareas habilitadas.',
+        'Plan de prueba'
+      );
+      return;
+    }
     if (this.codeExpired) { this.showExpiredMessage(); return; }
     const val = this.getInputValue(tarea.id);
     if (val === null || isNaN(val) || val <= 0) return;
@@ -1074,7 +1103,8 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const primeraTarea = this.tareasVisibles()[0];
+    const primeraTarea = this.tareasVisibles().find(t => this.isTareaHabilitada(t.id))
+      ?? this.tareasVisibles()[0];
     if (primeraTarea && !this.isExpanded(primeraTarea.id)) {
       this.toggleExpand(primeraTarea.id);
     }
@@ -1139,12 +1169,12 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
     if (selection.email) params['email'] = selection.email;
     if (selection.phone) params['phone'] = selection.phone;
     if (selection.province) params['province'] = selection.province;
-    this.router.navigate(['/'], { queryParams: params });
+    this.router.navigate(['/login'], { queryParams: params });
   }
 
   pagarPorWhatsAppDesdeCalculadora(_selection: MembershipWhatsAppSelection): void {
     if (this.isTrialMode) {
-      setTimeout(() => this.router.navigate(['/'], { queryParams: { step: 'register' } }), 350);
+      setTimeout(() => this.router.navigate(['/login'], { queryParams: { step: 'register' } }), 350);
     }
   }
 
@@ -1408,11 +1438,6 @@ export class CalculadoraMaterialesComponent implements OnInit, OnDestroy {
 
   private ensureTaskVisible(taskId: number): void {
     if (this.tareasVisibles().some(t => t.id === taskId)) {
-      return;
-    }
-
-    // El modo demo debe mantener siempre su límite visible de tres tareas.
-    if (this.isTrialMode) {
       return;
     }
 

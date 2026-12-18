@@ -2,7 +2,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject } from '@angular/core';
 import { interval, lastValueFrom, Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -32,6 +32,7 @@ import { PresupuestoStore } from '../../stores/presupuesto.store';
 import { TareaPersonalizadaService, TareaPersonalizada } from '../../servicios/tarea-personalizada.service';
 import { AppToastService } from '../../servicios/app-toast.service';
 import { MembershipLimits, MembershipLimitsService } from '../../servicios/membership-limits.service';
+import { AdminService } from '../../servicios/admin.service';
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { PrecioMaterial, PrecioMaterialService } from '../../servicios/precio-material.service';
 import { PHONE_COUNTRIES, PhoneCountry, validatePhone } from '../../core/utils/phone-validation.util';
@@ -42,6 +43,9 @@ import {
   MembershipModalComponent,
   MembershipWhatsAppSelection
 } from '../membership-modal/membership-modal.component';
+import { EmpresaVerificacionModalComponent, EmpresaVerifData, EmpresaVerifDatosActualizados, EmpresaVerificacion } from '../empresa-verificacion-modal/empresa-verificacion-modal.component';
+import { EmpresaVerificacionService } from '../../servicios/empresa-verificacion.service';
+import { VerificacionPaymentService, CreateVerificacionMpPayload, CreateVerificacionPayPalPayload } from '../../servicios/verificacion-payment.service';
 
 
 declare var bootstrap: any;
@@ -120,6 +124,7 @@ function cleanupBootstrapModals(): void {
     PresupuestosGuardadosComponent,
     TerminosCondicionesComponent,
     MembershipModalComponent,
+    EmpresaVerificacionModalComponent,
     AssetUrlPipe
   ],
   templateUrl: './dashboard.component.html',
@@ -134,6 +139,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   archiIntroSceneVisible = true;
   archiIntroDontShowAgain = false;
   private readonly archiIntroStorageKey = 'metroArchiIntroDismissed_v1';
+  private readonly archiIntroSessionKey = 'metroArchiIntroShown_v1';
   readonly archiIntroScenes = [
     {
       image: 'assets/archi-tour/archi-tour-bienvenida.webp',
@@ -225,12 +231,15 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   dashboardTourFlow: 'crear' | 'cargar' | 'quitar' | 'actualizar' | null = null;
 
   private readonly crearTourSteps: readonly DemoTourStep[] = [
-    { target: 'demoTourEmpresa',          title: '1. Seleccioná tu empresa',         text: 'Elegí la empresa que aparecerá en el presupuesto. El tour abrirá la lista.' },
-    { target: 'demoTourOpenClientButton', title: '2. Elegí tu cliente',              text: 'Asociá un cliente al presupuesto. El tour abrirá la lista de clientes.' },
-    { target: 'busqueda',                 title: '3. Buscá tareas en el catálogo',   text: 'Filtrá por descripción, categoría o costo y hacé clic en una tarea para agregarla.' },
-    { target: 'demoTourPanelOpenButton',  title: '4. Revisá el panel de tareas',     text: 'El panel muestra las tareas del presupuesto con subtotales. El tour lo abrirá.' },
-    { target: 'demoTourPanelToolbar',     title: '5. Guardá el presupuesto',         text: 'El ícono de diskette guarda la cotización. El tour abrirá el formulario.' },
-    { target: '',                         title: '¡Presupuesto creado!',             text: 'Ya sabés cómo crear un presupuesto desde cero. Podés cargarlo desde el Gestor cuando quieras.' },
+    { target: 'demoTourOpenCompanyButton', title: '1. Seleccioná una empresa', text: 'Comenzá por este botón. El presupuesto necesita una empresa seleccionada.' },
+    { target: 'demoTourCompanyListModal', title: '2. Elegí una empresa', text: 'La lista de empresas está abierta. Seleccioná cualquier empresa para asociarla al presupuesto.' },
+    { target: 'demoTourOpenClientButton', title: '3. Abrí Clientes', text: 'Después de revisar la empresa, avanzá hacia el botón de clientes.' },
+    { target: 'demoTourClientList', title: '4. Seleccioná un cliente', text: 'La lista de clientes está abierta. Elegí un cliente para asociarlo al presupuesto.' },
+    { target: 'busqueda', title: '5. Buscá una tarea', text: 'Usá este buscador para encontrar una tarea dentro del catálogo.' },
+    { target: 'demoTourPanelOpenButton', title: '6. Abrí el panel', text: 'Desde este botón podés abrir el panel donde se reúnen las tareas del presupuesto.' },
+    { target: 'demoTourPanelSaveButton', title: '7. Guardá el presupuesto', text: 'En el panel, este es el botón para abrir la ventana de guardado. El tour no guardará nada.' },
+    { target: 'demoTourSaveBudgetModal', title: '8. Revisá el guardado', text: 'Esta ventana permite nombrar y guardar el presupuesto. En este tutorial solo la mostramos.' },
+    { target: '', title: '¡Tour finalizado!', text: 'Ya conocés el recorrido básico para crear un presupuesto. No se guardó ninguna información.' },
   ];
 
   private readonly cargarTourSteps: readonly DemoTourStep[] = [
@@ -398,22 +407,33 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.userData?.pais === 'Argentina';
   }
 
+  get mostrarMaterialesProximamente(): boolean {
+    const pais = this.userData?.pais;
+    return pais === 'Uruguay' || pais === 'Colombia';
+  }
+
   abrirPreciosMateriales(): void {
     const el = document.getElementById('preciosMaterialesModal');
     if (!el) return;
     new (window as any).bootstrap.Modal(el).show();
-    if (this.precios.length > 0) return;
-    this.preciosLoading = true;
-    this.precioMaterialService.getByPais(this.userData.pais).subscribe({
-      next: data => {
-        this.precios = data;
-        this.categorias = Array.from(new Set(data.map(p => p.categoriaNombre)))
-          .sort((a, b) => a.localeCompare(b, 'es'));
-        this.filtrarPrecios();
-        this.preciosLoading = false;
-      },
-      error: () => { this.preciosLoading = false; }
-    });
+    // Solo muestra spinner en la primera carga; re-aperturas actualizan en background.
+    if (this.precios.length === 0) this.preciosLoading = true;
+    // Sincroniza el factor desde el servidor antes de leer los precios.
+    // Garantiza que tanto el mismo usuario (sesión única) como distintos usuarios
+    // vean el factor actualizado sin refrescar la página.
+    this.ajustePrecioService.syncMaterialAdminFactor$(this.userData.pais)
+      .pipe(switchMap(() => this.precioMaterialService.getByPais(this.userData.pais)))
+      .subscribe({
+        next: data => {
+          const shouldMask = this.trialMode || this.codeExpired;
+          this.precios = shouldMask ? data.map(p => ({ ...p, precio: 1234 })) : data;
+          this.categorias = Array.from(new Set(data.map(p => p.categoriaNombre)))
+            .sort((a, b) => a.localeCompare(b, 'es'));
+          this.filtrarPrecios();
+          this.preciosLoading = false;
+        },
+        error: () => { this.preciosLoading = false; }
+      });
   }
 
   abrirDropdownFiltro(event: Event): void {
@@ -486,6 +506,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   @ViewChild(MembershipModalComponent) private membershipModal?: MembershipModalComponent;
+  @ViewChild(EmpresaVerificacionModalComponent) private verificacionModal?: EmpresaVerificacionModalComponent;
 
   abrirModalPlanes(): void {
     this.membershipModal?.open();
@@ -497,12 +518,12 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     if (selection.email) params['email'] = selection.email;
     if (selection.phone) params['phone'] = selection.phone;
     if (selection.province) params['province'] = selection.province;
-    setTimeout(() => this.route.navigate(['/'], { queryParams: params }), 320);
+    setTimeout(() => this.route.navigate(['/login'], { queryParams: params }), 320);
   }
 
   onMembershipWhatsApp(_selection: MembershipWhatsAppSelection): void {
     if (this.trialMode) {
-      setTimeout(() => this.route.navigate(['/'], { queryParams: { step: 'register' } }), 350);
+      setTimeout(() => this.route.navigate(['/login'], { queryParams: { step: 'register' } }), 350);
       return;
     }
 
@@ -549,9 +570,17 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         localStorage.setItem('userData', JSON.stringify(userData));
         this.userCode = ac.code;
         this.userData = userData;
+        if (this.expiryPollInterval) {
+          clearInterval(this.expiryPollInterval);
+          this.expiryPollInterval = null;
+        }
         this.codeExpired = false;
         this.bannerDismissed = false;
         this.showDashboardReactivateModal = false;
+        this.aplicarFactoresCatalogo();
+        // Re-inicializar stores con el nuevo código para que liveQuery (IDB) y HTTP sync
+        // apunten al nuevo userCode sin necesitar un refresh de página.
+        this.empresaStore.init(ac.code);
         this.uiDialog.success({ title: '¡Reactivación exitosa!', text: 'Tu membresía fue renovada correctamente.' });
       },
       error: (err) => {
@@ -590,6 +619,186 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.route.navigate([`/editar-empresa`, id]);
   }
 
+  private verifModalSubs: { unsubscribe(): void }[] = [];
+
+  abrirVerificacion(empresa: Empresa, event: Event): void {
+    event.stopPropagation();
+    if (!this.verificacionModal) return;
+    this.verificacionModal.empresa = {
+      id: empresa.id!,
+      name: empresa.name,
+      phone: empresa.phone,
+      email: empresa.email,
+      logoUrl: empresa.logoUrl,
+      cuilCuit: empresa.cuilCuit,
+      pais: localStorage.getItem('demoPais') || 'Argentina',
+      slug: empresa.slug
+    };
+    this.verifModalSubs.forEach(s => s.unsubscribe());
+    this.verifModalSubs = [
+      this.verificacionModal.datosActualizados.subscribe((payload: EmpresaVerifDatosActualizados) => {
+        this.onVerifDatosActualizados(payload, empresa);
+      }),
+      this.verificacionModal.checkout.subscribe((sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' }) => {
+        this.onVerifCheckout(sel, empresa);
+      }),
+      this.verificacionModal.verificacionIniciada.subscribe((ev: EmpresaVerificacion) => {
+        this.onVerifIniciada(ev, empresa);
+      })
+    ];
+    // Cerrar listaEmpresasModal antes de abrir verifModal para evitar
+    // el problema de modales Bootstrap apilados que interceptan clicks
+    const listaEl = document.getElementById('listaEmpresasModal');
+    if (listaEl?.classList.contains('show')) {
+      bootstrap.Modal.getInstance(listaEl)?.hide();
+      setTimeout(() => this.verificacionModal!.open(), 350);
+    } else {
+      this.verificacionModal.open();
+    }
+  }
+
+  onVerifDatosActualizados(payload: EmpresaVerifDatosActualizados, empresaRef: Empresa): void {
+    const updated: Empresa = {
+      ...empresaRef,
+      cuilCuit: payload.cuilCuit ?? empresaRef.cuilCuit,
+      logoUrl:  payload.logoUrl  ?? empresaRef.logoUrl,
+    };
+    this.empresaService.updateEmpresa(empresaRef.id!, updated).subscribe({
+      next: () => payload.ack?.(true),
+      error: () => {
+        payload.ack?.(false);
+        this.uiDialog.error({ title: 'Error', text: 'No se pudieron guardar los datos de la empresa. Intentá nuevamente.' });
+      }
+    });
+  }
+
+  onVerifCheckout(
+    sel: { empresaId: number; planMonths: number; paymentMethod: 'MP' | 'PAYPAL' },
+    empresa: Empresa
+  ): void {
+    const countryCode = this.paisNameToCode(localStorage.getItem('demoPais') ?? 'Argentina');
+
+    const dashboardUrl = `${window.location.origin}/dashboard`;
+
+    if (sel.paymentMethod === 'MP') {
+      const payload: CreateVerificacionMpPayload = {
+        empresaId: sel.empresaId,
+        planMonths: sel.planMonths,
+        payerName: empresa.name,
+        payerEmail: empresa.email ?? '',
+        payerPhone: empresa.phone,
+        payerDocument: empresa.cuilCuit ?? undefined,
+        countryCode,
+        callbackUrl: dashboardUrl
+      };
+      this.verificacionPaymentService.createMpCheckout(payload, this.userCode).subscribe({
+        next: res => {
+          if (res.redirectUrl) window.location.href = res.redirectUrl;
+        },
+        error: () => {
+          if (this.verificacionModal) this.verificacionModal.redirecting = false;
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo iniciar el pago con Mercado Pago.' });
+        }
+      });
+    } else {
+      const payload: CreateVerificacionPayPalPayload = {
+        empresaId: sel.empresaId,
+        planMonths: sel.planMonths,
+        payerName: empresa.name,
+        payerEmail: empresa.email ?? '',
+        payerPhone: empresa.phone,
+        countryCode,
+        callbackUrl: dashboardUrl
+      };
+      this.verificacionPaymentService.createPayPalOrder(payload, this.userCode).subscribe({
+        next: res => {
+          if (res.approvalUrl) window.location.href = res.approvalUrl;
+        },
+        error: () => {
+          if (this.verificacionModal) this.verificacionModal.redirecting = false;
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo iniciar el pago con PayPal.' });
+        }
+      });
+    }
+  }
+
+  private paisNameToCode(nombre: string): string {
+    switch (nombre.toLowerCase()) {
+      case 'argentina': return 'AR';
+      case 'uruguay': return 'UY';
+      case 'colombia': return 'CO';
+      default: return 'AR';
+    }
+  }
+
+  private limpiarParamsRetornoPago(): void {
+    this.route.navigate([], { relativeTo: this.activatedRoute, queryParams: {}, replaceUrl: true });
+  }
+
+  private manejarRetornoVerifMp(externalId: string, paymentId?: string): void {
+    this.verificacionPaymentService.getStatus(externalId, paymentId).subscribe({
+      next: res => {
+        if (res.status === 'PAID') {
+          this.uiDialog.success({ title: '¡Verificación activada!', text: 'Tu empresa fue verificada exitosamente.' });
+          if (this.userCode) this.empresaStore.init(this.userCode);
+        } else if (res.status === 'REJECTED') {
+          this.uiDialog.error({ title: 'Pago rechazado', text: 'El pago no fue aprobado. Por favor intentá nuevamente.' });
+        } else {
+          this.uiDialog.success({ title: 'Pago en proceso', text: 'Estamos esperando la confirmación de Mercado Pago. Tu verificación se activará automáticamente al acreditarse.' });
+        }
+      },
+      error: () => this.uiDialog.error({ title: 'No pudimos confirmar el pago', text: 'Si ya pagaste, tu verificación se activará en unos minutos. Si no, contactanos por WhatsApp.' })
+    });
+  }
+
+  private manejarRetornoVerifPayPal(externalId: string, token: string): void {
+    this.verificacionPaymentService.capturePayPal(externalId, token).subscribe({
+      next: res => {
+        if (res.status === 'PAID') {
+          this.uiDialog.success({ title: '¡Verificación activada!', text: 'Tu empresa fue verificada exitosamente.' });
+          if (this.userCode) this.empresaStore.init(this.userCode);
+        } else {
+          this.uiDialog.error({ title: 'Error', text: 'No se pudo confirmar el pago. Contactanos por WhatsApp.' });
+        }
+      },
+      error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo confirmar el pago PayPal.' })
+    });
+  }
+
+  onVerifIniciada(_ev: EmpresaVerificacion, empresaRef: Empresa): void {
+    const idx = this.empresas.findIndex(e => e.id === empresaRef.id);
+    if (idx >= 0) {
+      this.empresas[idx] = { ...this.empresas[idx], verificacion: { status: 'PENDING_WHATSAPP' } };
+      this.updatePaginatedEmpresas();
+    }
+  }
+
+  eliminarVerificacion(empresa: Empresa, event: Event): void {
+    event.stopPropagation();
+    this.uiDialog.confirm({
+      title: 'Eliminar verificación',
+      text: `¿Eliminar la verificación de "${empresa.name}"? La empresa no se elimina.`,
+      confirmText: 'Sí, eliminar',
+      cancelText: 'No'
+    }).then(ok => {
+      if (!ok) return;
+      const verifId = empresa.verificacion?.id;
+      if (!verifId) {
+        this.uiDialog.error({ title: 'Error', text: 'No se pudo identificar la verificación.' });
+        return;
+      }
+      this.verifService.eliminar(verifId).subscribe({
+        next: () => {
+          const idx = this.empresas.findIndex(e => e.id === empresa.id);
+          if (idx >= 0) {
+            this.empresas[idx] = { ...this.empresas[idx], verificacion: null };
+            this.updatePaginatedEmpresas();
+          }
+        },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo eliminar la verificación.' })
+      });
+    });
+  }
 
   isSavingClient = false;
   private reabrirEmpresaModal = false;
@@ -643,6 +852,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   dashReactivateEmail = '';
   dashReactivateLoading = false;
   dashReactivateError = '';
+
+  private expiryPollInterval: ReturnType<typeof setInterval> | null = null;
 
   @ViewChild('imageInput') imageInput!: ElementRef<HTMLInputElement>;
   @ViewChild('modalImagePreview') modalImagePreview!: ElementRef<HTMLImageElement>;
@@ -752,6 +963,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   currentEmpresaLogoUrl: string = '';
   empresaLogoUrls: Record<string, string> = {};
   trialMode: boolean = false;
+  mensajeBurbuja = '';
+  showAnuncioToast = false;
+  private readonly ANUNCIO_DISMISSED_KEY = 'metro_anuncio_dismissed';
+  // private publicEventSource: EventSource | null = null; // SSE reemplazado por polling
+  private mensajeInterval: ReturnType<typeof setInterval> | null = null;
   showPremiumCta: boolean = false;
   totalClientesUsuario: number = 0;
   membershipLimits: MembershipLimits = {
@@ -949,7 +1165,7 @@ private presupuestoPendiente: SavedPresupuesto | null = null;
     if (index >= 0) {
       this.clientes[index] = normalized;
     } else {
-      this.clientes = [...this.clientes, normalized];
+      this.clientes = [normalized, ...this.clientes];
     }
 
     this.updatePaginatedClientes();
@@ -1243,7 +1459,10 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     private uiDialog: UiDialogService,
     private budgetService: BudgetService,
     private activatedRoute: ActivatedRoute,
-    private precioMaterialService: PrecioMaterialService
+    private precioMaterialService: PrecioMaterialService,
+    private adminService: AdminService,
+    private verifService: EmpresaVerificacionService,
+    private verificacionPaymentService: VerificacionPaymentService
   ) {
     // Sync empresas IDB → lista local + paginación
     effect(() => {
@@ -1350,12 +1569,27 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   ngOnInit(): void {
     this.loadLegacyBudgetList();
     this.initSession();
+    this.cargarMensajeDashboard();
+    // this.suscribirMensajePublico(); // SSE reemplazado por polling
+    this.iniciarPollingMensaje();
     this.iniciarDemoOnboarding();
     this.initPremiumCtaVisibility();
     this.maybeStartDashboardTour();
     this.activatedRoute.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       if (this.trialMode && params['openMembership'] === 'true') {
         setTimeout(() => this.abrirModalPlanes(), 0);
+      }
+      const verifExt = params['verif_ext'];
+      const verifPid = params['payment_id'];
+      if (verifExt) {
+        this.limpiarParamsRetornoPago();
+        setTimeout(() => this.manejarRetornoVerifMp(verifExt, verifPid), 500);
+      }
+      const ppExt = params['verif_pp_ext'];
+      const ppToken = params['token'];
+      if (ppExt && ppToken) {
+        this.limpiarParamsRetornoPago();
+        setTimeout(() => this.manejarRetornoVerifPayPal(ppExt, ppToken), 500);
       }
     });
     this.loadRecentTasks();
@@ -1405,7 +1639,11 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
       return;
     }
 
-    if (localStorage.getItem(this.archiIntroStorageKey) !== 'true') {
+    const introDismissed = localStorage.getItem(this.archiIntroStorageKey) === 'true';
+    const introShownThisSession = sessionStorage.getItem(this.archiIntroSessionKey) === 'true';
+
+    if (!introDismissed && !introShownThisSession) {
+      sessionStorage.setItem(this.archiIntroSessionKey, 'true');
       this.setTourOverlayActive(true);
       this.showArchiIntro = true;
       this.archiIntroIndex = 0;
@@ -1547,10 +1785,6 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   }
 
   iniciarTourCrearPresupuesto(): void {
-    if (!this.tareasAgregadas?.length) {
-      this.uiDialog.info({ title: 'Se necesitan tareas', text: 'Para este tour necesitás tener al menos una tarea agregada al catálogo.' });
-      return;
-    }
     this.dashboardTourFlow = 'crear';
     this.cerrarComoUsarMetro();
     setTimeout(() => {
@@ -1739,6 +1973,23 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
       this.avanzarTourCrearManualmente();
       return;
     }
+
+    if (this.dashboardTourFlow === 'crear') {
+      if (this.dashboardTourIndex === 1) {
+        this.cerrarModalDashboardTour('listaEmpresasModal', 0);
+        return;
+      }
+      if (this.dashboardTourIndex === 3) {
+        this.cerrarModalDashboardTour('listaClientesModal', 2);
+        return;
+      }
+      if (this.dashboardTourIndex === 7) {
+        this.closeSaveBudgetModal();
+        this.mostrarPasoDashboardTour(6);
+        return;
+      }
+    }
+
     this.dashboardTourIndex = Math.max(0, this.dashboardTourIndex - 1);
     this.updateDashboardTourTarget();
   }
@@ -1752,6 +2003,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
       this.demoTourAutomationTimer = null;
     }
     this.closeSaveBudgetModal();
+    this.ocultarModalDashboardTour('listaEmpresasModal');
+    this.ocultarModalDashboardTour('listaClientesModal');
     if (this.showSavedBudgetsPanel) this.toggleSavedBudgetsPanel();
     this.dashboardTourBubbleStyle = {};
     this.dashboardTourSpotlightStyle = {};
@@ -1776,9 +2029,15 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   private avanzarTourCrearManualmente(): void {
     switch (this.dashboardTourIndex) {
       case 0: this.abrirEmpresaParaTour(1); return;
-      case 1: this.abrirClienteParaTour(2); return;
-      case 3: this.abrirPanelParaTour(4);   return;
-      case 4: this.abrirGuardarParaTour(5); return;
+      case 1: this.cerrarModalDashboardTour('listaEmpresasModal', 2); return;
+      case 2: this.abrirClienteParaTour(3); return;
+      case 3: this.cerrarModalDashboardTour('listaClientesModal', 4); return;
+      case 5: this.abrirPanelParaTour(6); return;
+      case 6: this.abrirGuardarParaTour(7); return;
+      case 7:
+        this.closeSaveBudgetModal();
+        this.mostrarPasoDashboardTour(8);
+        return;
       default:
         this.dashboardTourIndex = Math.min(this.crearTourSteps.length - 1, this.dashboardTourIndex + 1);
         this.updateDashboardTourTarget();
@@ -1824,12 +2083,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     button.click();
     this.demoTourAutomationTimer = setTimeout(() => {
       this.demoTourAutomationTimer = null;
-      const modal = document.getElementById('listaEmpresasModal');
-      (window as any).bootstrap?.Modal?.getInstance(modal)?.hide();
-      setTimeout(() => {
-        this.demoTourAutomationInProgress = false;
-        this.mostrarPasoDashboardTour(nextStep);
-      }, 400);
+      this.demoTourAutomationInProgress = false;
+      this.mostrarPasoDashboardTour(nextStep);
     }, 800);
   }
 
@@ -1841,13 +2096,26 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     button.click();
     this.demoTourAutomationTimer = setTimeout(() => {
       this.demoTourAutomationTimer = null;
-      const modal = document.getElementById('listaClientesModal');
-      (window as any).bootstrap?.Modal?.getInstance(modal)?.hide();
-      setTimeout(() => {
-        this.demoTourAutomationInProgress = false;
-        this.mostrarPasoDashboardTour(nextStep);
-      }, 400);
+      this.demoTourAutomationInProgress = false;
+      this.mostrarPasoDashboardTour(nextStep);
     }, 800);
+  }
+
+  private cerrarModalDashboardTour(modalId: string, nextStep: number): void {
+    this.demoTourAutomationInProgress = true;
+    this.showDashboardTour = false;
+    const modal = document.getElementById(modalId);
+    (window as any).bootstrap?.Modal?.getInstance(modal)?.hide();
+    this.demoTourAutomationTimer = setTimeout(() => {
+      this.demoTourAutomationTimer = null;
+      this.demoTourAutomationInProgress = false;
+      this.mostrarPasoDashboardTour(nextStep);
+    }, 400);
+  }
+
+  private ocultarModalDashboardTour(modalId: string): void {
+    const modal = document.getElementById(modalId);
+    (window as any).bootstrap?.Modal?.getInstance(modal)?.hide();
   }
 
   private abrirPanelParaTour(nextStep: number): void {
@@ -1867,7 +2135,11 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   private abrirGuardarParaTour(nextStep: number): void {
     this.demoTourAutomationInProgress = true;
     this.showDashboardTour = false;
-    this.openSaveBudgetModal();
+    // El tutorial solo muestra la ventana; nunca debe depender de las
+    // validaciones ni ejecutar una operación real de guardado.
+    this.nombrePresupuestoModal = '';
+    this._presupuestoGuardadoExitosamente = false;
+    this.showSaveBudgetModal = true;
     this.demoTourAutomationTimer = setTimeout(() => {
       this.demoTourAutomationTimer = null;
       this.demoTourAutomationInProgress = false;
@@ -2631,9 +2903,55 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
 
+  private readonly MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+    'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+  private resolverMes(mensaje: string): string {
+    return mensaje.replace('{mes}', this.MESES_ES[new Date().getMonth()]);
+  }
+
+  private cargarMensajeDashboard(): void {
+    this.adminService.getMensajeBurbuja('argentina').subscribe(msg => {
+      const resolved = this.resolverMes(msg);
+      this.mensajeBurbuja = resolved;
+      try {
+        const dismissed = localStorage.getItem(this.ANUNCIO_DISMISSED_KEY) ?? '';
+        if (resolved && resolved !== dismissed) {
+          this.showAnuncioToast = true;
+        }
+      } catch {}
+    });
+  }
+
+  cerrarAnuncioToast(): void {
+    try {
+      localStorage.setItem(this.ANUNCIO_DISMISSED_KEY, this.mensajeBurbuja);
+    } catch {}
+    this.showAnuncioToast = false;
+  }
+
+  // private suscribirMensajePublico(): void { // SSE reemplazado por polling
+  //   this.publicEventSource = this.authService.getPublicEventSource();
+  //   this.publicEventSource.addEventListener('mensaje-updated', (event: MessageEvent) => {
+  //     const data = JSON.parse(event.data);
+  //     this.mensajeBurbuja = this.resolverMes(data.mensaje || '');
+  //   });
+  //   this.publicEventSource.onerror = () => {
+  //     this.publicEventSource?.close();
+  //     setTimeout(() => this.suscribirMensajePublico(), 5000);
+  //   };
+  // }
+
+  private iniciarPollingMensaje(): void {
+    this.mensajeInterval = setInterval(() => this.cargarMensajeDashboard(), 60_000);
+  }
+
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+    // this.publicEventSource?.close(); // SSE reemplazado por polling
+    if (this.mensajeInterval) clearInterval(this.mensajeInterval);
+    if (this.expiryPollInterval) clearInterval(this.expiryPollInterval);
     if (this.premiumCtaTimer) {
       clearTimeout(this.premiumCtaTimer);
       this.premiumCtaTimer = null;
@@ -2828,6 +3146,16 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
   expandedDescs = new Set<number>();
+  cancelledVerifExpanded = new Set<number>();
+
+  mostrarBotonVerificar(id: number, event: Event): void {
+    event.stopPropagation();
+    this.cancelledVerifExpanded.add(id);
+    this.verifService.descartarCancelacion(id).subscribe({
+      next: () => this.empresaStore.refreshFromRemote(),
+      error: () => this.cancelledVerifExpanded.delete(id)
+    });
+  }
 
   descExceedsLimit(text: string | undefined | null): boolean {
     if (!text) return false;
@@ -3460,7 +3788,7 @@ obtenerTareas(): void {
 
   private aplicarFactoresCatalogo(): void {
     if (!this.userData?.pais || this.tareasCatalogoBase.length === 0) return;
-    if (this.trialMode) {
+    if (this.trialMode || this.codeExpired) {
       const demo = this.tareasCatalogoBase.map(t => ({ ...t, costo: 1234, totalCost: 1234 }));
       this.tareas = demo;
       this.tareasFiltradas = [...demo];
@@ -4634,6 +4962,12 @@ calcularCostoTotal(): number {
     });
   }
 
+  salirModoDemo(): void {
+    cleanupBootstrapModals();
+    this.authService.logout();
+    void this.route.navigate(['/login']);
+  }
+
 
 
 
@@ -5604,7 +5938,7 @@ fetchUserData(): void {
           return;
         }
         const now = new Date().getTime();
-        const expiryDate = new Date(fechaVencimiento).getTime();
+        const expiryDate = new Date(fechaVencimiento + 'T00:00:00').getTime();
         if (isNaN(expiryDate)) {
           this.remainingTime = 'Fecha inválida';
           return;
@@ -5614,9 +5948,18 @@ fetchUserData(): void {
           this.remainingTime = 'Código expirado';
           this.codeExpired = true;
           this.daysUntilExpiry = 0;
+          if (!this.expiryPollInterval && this.userCode) {
+            this.expiryPollInterval = setInterval(() => this.checkExpiryRestored(), 60_000);
+          }
           return;
         }
+        const wasExpired = this.codeExpired;
         this.codeExpired = false;
+        if (this.expiryPollInterval) {
+          clearInterval(this.expiryPollInterval);
+          this.expiryPollInterval = null;
+        }
+        if (wasExpired) this.aplicarFactoresCatalogo();
         const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
         const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
@@ -5641,6 +5984,20 @@ fetchUserData(): void {
           localStorage.setItem('demoPais', this.userData.pais);
         }
         this.abrirModalPlanes();
+      }
+
+      private checkExpiryRestored(): void {
+        if (!this.userCode) return;
+        this.authService.getCodeStatus(this.userCode).subscribe(res => {
+          if (res.fechaVencimiento && new Date(res.fechaVencimiento + 'T00:00:00') > new Date()) {
+            clearInterval(this.expiryPollInterval!);
+            this.expiryPollInterval = null;
+            this.userData = { ...this.userData, fechaVencimiento: res.fechaVencimiento };
+            localStorage.setItem('userData', JSON.stringify(this.userData));
+            this.calculateRemainingTime(res.fechaVencimiento);
+            this.uiDialog.success({ title: '¡Acceso renovado!', text: 'Tu membresía fue activada.' });
+          }
+        });
       }
 
   private _logoResolveToken: symbol | null = null;

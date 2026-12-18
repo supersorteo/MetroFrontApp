@@ -141,6 +141,11 @@ export class DatosDeTareasComponent implements OnInit {
       this.presupuestoNombre = activePreview.name || activePreview.presupuesto?.name || '';
       const rawDate = activePreview.budgetDate || activePreview.presupuesto?.budgetDate || '';
       this.budgetDate = rawDate ? rawDate.split('T')[0] : '';
+      if (this.empresaSeleccionada?.id) {
+        this.empresaService.getEmpresaById(this.empresaSeleccionada.id).subscribe(fresh => {
+          this.empresaSeleccionada = fresh;
+        });
+      }
       this.loadPreviewOptions();
       this.maybeStartBudgetTour();
       return;
@@ -150,6 +155,11 @@ export class DatosDeTareasComponent implements OnInit {
     const storedEmpresa = localStorage.getItem('selectedEmpresa');
     if (storedEmpresa) {
       this.empresaSeleccionada = JSON.parse(storedEmpresa);
+      if (this.empresaSeleccionada?.id) {
+        this.empresaService.getEmpresaById(this.empresaSeleccionada.id).subscribe(fresh => {
+          this.empresaSeleccionada = fresh;
+        });
+      }
     }
 
     // Recuperar cliente
@@ -827,6 +837,16 @@ export class DatosDeTareasComponent implements OnInit {
       console.error('No se pudo cargar el esquema de colores.', error);
     }
     return { ...this.defaultColorScheme };
+  }
+
+  get perfilPublicoUrl(): string | null {
+    if (!this.empresaSeleccionada?.slug) return null;
+    return window.location.origin + '/empresa/' + this.empresaSeleccionada.slug;
+  }
+
+  get perfilPublicoDisplayUrl(): string | null {
+    if (!this.empresaSeleccionada?.slug) return null;
+    return window.location.host + '/empresa/' + this.empresaSeleccionada.slug;
   }
 
   // Mantener compatibilidad con código existente

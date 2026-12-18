@@ -2896,6 +2896,54 @@ p {
   padding: 10px;
 }
 
+.demo-exit-button {
+  position: fixed;
+  right: max(16px, calc(50% - 280px));
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0b3b75 0%, #1769c2 100%);
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(6, 46, 96, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.demo-exit-button i {
+  font-size: 1.05rem;
+}
+
+.demo-exit-button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgba(6, 46, 96, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.demo-exit-button:focus-visible {
+  outline: 3px solid rgba(75, 166, 255, 0.5);
+  outline-offset: 3px;
+}
+
+@media (max-width: 576px) {
+  .demo-exit-button {
+    right: 16px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    min-height: 42px;
+    padding: 0 14px;
+    font-size: 0.66rem;
+  }
+}
+
 
 
 .mt-3 {
@@ -3413,6 +3461,56 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   justify-content: center;
 }
 
+.cliente-card__verif-cancelled {
+  font-size: 0.72rem;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+  &:hover { opacity: 1; }
+}
+
+.cliente-card__action--view {
+  background: rgba(26, 108, 255, 0.07);
+  border: 1.5px solid rgba(26, 108, 255, 0.28);
+  color: #1a6cff;
+  text-decoration: none;
+  transition: background 0.18s, border-color 0.18s, transform 0.12s;
+  &:hover {
+    background: rgba(26, 108, 255, 0.16);
+    border-color: #1a6cff;
+    color: #1a6cff;
+    transform: translateY(-1px);
+  }
+}
+
+.cliente-card__verif-btn {
+  background: rgba(26, 108, 255, 0.1);
+  border: 1.5px solid rgba(26, 108, 255, 0.3);
+  color: #1a6cff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.2s;
+  cursor: pointer;
+  &:hover {
+    background: rgba(26, 108, 255, 0.2);
+    border-color: #1a6cff;
+  }
+  &--active {
+    background: rgba(34, 197, 94, 0.1);
+    border-color: rgba(34, 197, 94, 0.4);
+    color: #22c55e;
+    &:hover {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: #22c55e;
+    }
+  }
+}
+
 .wa-btn {
   display: inline-flex;
   align-items: center;
@@ -3803,11 +3901,14 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 
 /* Slot empresa (izquierda) */
 .tareas-agregadas__empresa-slot {
-  flex: 0 0 auto;
+  flex: 0 0 56px;
   display: flex;
   align-items: center;
   cursor: pointer;
-  max-width: 48px;
+  width: 56px;
+  max-width: 56px;
+  height: 56px;
+  overflow: hidden;
   border: 2px solid #bfc2cb;
   border-radius: 4px;
 }
@@ -5092,6 +5193,14 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   backdrop-filter: blur(8px);
   display: flex; align-items: center; justify-content: center;
   z-index: 9020; padding: 16px;
+}
+
+.save-budget-modal-backdrop--tour {
+  z-index: 12000;
+}
+
+.dashboard-tour-modal-layer {
+  z-index: 12000 !important;
 }
 
 .save-budget-modal {
@@ -6579,7 +6688,48 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   font-size: 0.875rem;
 
   &--warning { border-left: 4px solid #f59e0b; }
-  &--expired  { border-left: 4px solid #ef4444; }
+  &--expired {
+    border-left: 4px solid #b91c1c;
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 58%, #ef4444 100%);
+    box-shadow: 0 12px 30px rgba(153, 27, 27, 0.3), 0 3px 8px rgba(127, 29, 29, 0.2);
+
+    .expiry-banner__icon,
+    .expiry-banner__title,
+    .expiry-banner__title strong {
+      color: #fff;
+    }
+
+    .expiry-banner__cta--expired {
+      color: #991b1b;
+      background: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 8px;
+      padding: 0.42rem 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      text-decoration: none;
+      box-shadow: 0 4px 10px rgba(127, 29, 29, 0.2);
+      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+
+      &:hover {
+        opacity: 1;
+        background: #fff7f7;
+        box-shadow: 0 6px 14px rgba(127, 29, 29, 0.28);
+        transform: translateY(-1px);
+      }
+    }
+
+    .expiry-banner__close {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.16);
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.28);
+        color: #fff;
+      }
+    }
+  }
 
   &__body {
     display: flex;
@@ -6593,6 +6743,8 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
     flex-shrink: 0;
     line-height: 1;
     margin-top: 1px;
+
+    i { display: block; }
   }
 
   &__content {
@@ -7678,6 +7830,7 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 .demo-tour-spotlight {
   position: fixed;
   z-index: 12001;
+  pointer-events: none;
   visibility: hidden;
   opacity: 0;
   border: 3px solid #54b5ff;
@@ -7768,6 +7921,7 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 .demo-tour-bubble p {
   margin: 0;
   color: rgba(255, 255, 255, 0.92);
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.55;
 }
@@ -7781,6 +7935,7 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 .demo-tour-dialog p {
   margin: 0;
   color: #52677c;
+  font-size: 18px;
   line-height: 1.6;
 }
 
@@ -8078,5 +8233,135 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   .metro-help-modal__footer {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+}
+
+// ── Anuncio Toast ─────────────────────────────────────────────────────────────
+.anuncio-toast {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 1200;
+  width: min(360px, calc(100vw - 20px));
+
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+
+  background: linear-gradient(135deg, #f4f8ff 0%, #eef3fd 100%);
+  border-radius: 14px;
+  padding: 14px 14px 14px 16px;
+
+  border-left: 4px solid #1d68ff;
+
+  box-shadow:
+    0 12px 40px rgba(21, 88, 214, 0.16),
+    0 4px 14px rgba(0, 0, 0, 0.07),
+    0 1px 3px rgba(0, 0, 0, 0.04);
+
+  animation: toastSlideIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  // Pulsing live dot
+  &__pulse {
+    flex-shrink: 0;
+    margin-top: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #1d68ff;
+    animation: toastPulse 2.2s ease-in-out infinite;
+  }
+
+  // Icon circle
+  &__icon-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #1558d6 0%, #3a8bff 100%);
+    font-size: 0.95rem;
+    color: #fff;
+  }
+
+  &__texto {
+    flex: 1;
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #1e293b;
+  }
+
+  &__close {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(29, 104, 255, 0.14);
+    color: #7a92b8;
+    cursor: pointer;
+    font-size: 0.7rem;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    margin-top: 1px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1d4ed8;
+      border-color: rgba(29, 104, 255, 0.28);
+    }
+  }
+
+  @media (max-width: 480px) {
+    top: 10px;
+    right: 10px;
+    width: calc(100vw - 20px);
+    border-radius: 12px;
+    padding: 12px 12px 12px 14px;
+  }
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateX(20px) scale(0.96); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes toastPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(29, 104, 255, 0.5); }
+  65%  { box-shadow: 0 0 0 8px rgba(29, 104, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(29, 104, 255, 0); }
+}
+
+// ── Anuncio Sidebar ───────────────────────────────────────────────────────────
+.anuncio-sidebar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: rgba(37,99,235,0.08);
+  border-left: 3px solid #2563eb;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+
+  &__icon {
+    color: #2563eb;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  &__texto {
+    font-size: 0.78rem;
+    color: var(--bs-body-color, #333);
+    line-height: 1.4;
+    word-break: break-word;
+    margin: 0;
   }
 }

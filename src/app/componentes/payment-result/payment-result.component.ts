@@ -171,9 +171,13 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
           const pendingId = localStorage.getItem('pendingPaymentId');
           localStorage.removeItem('pendingPaymentId');
           this.stopPolling();
-          // Auto-login solo si este browser inició el checkout (evita session fixation)
+          // Auto-login solo si este browser inició el checkout (evita session fixation).
           if (order.accessCode && pendingId) {
             this.useAccessCode();
+          } else if (!order.accessCode && pendingId) {
+            // accessCode null = pago confirmado pero sin código nuevo (edge case o error backend).
+            // Recargar la sesión con el código preexistente en localStorage.
+            this.refreshExistingSession();
           }
         } else if (order.status === 'REJECTED') {
           this.stopPolling();
@@ -254,6 +258,24 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
     return copied;
   }
 
+  refreshExistingSession(): void {
+    const code = localStorage.getItem('userCode');
+    if (!code || code === 'demo') { this.router.navigate(['/dashboard']); return; }
+    this.authService.login(code).subscribe({
+      next: (res) => {
+        this.authService.clearStaleSessionIfNeeded(res.code);
+        localStorage.setItem('userCode', res.code);
+        localStorage.setItem('lastLoginCode', res.code);
+        localStorage.setItem('userEmail', res.email);
+        if (res.sessionToken) localStorage.setItem('sessionToken', res.sessionToken);
+        localStorage.setItem('userData', JSON.stringify(res));
+        localStorage.setItem('trialMode', 'false');
+        this.router.navigate(['/dashboard']);
+      },
+      error: () => { this.router.navigate(['/dashboard']); }
+    });
+  }
+
   useAccessCode(): void {
     if (!this.order?.accessCode) return;
     const code = this.order.accessCode;
@@ -267,6 +289,7 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.authService.clearStaleSessionIfNeeded(res.code);
         localStorage.setItem('userCode', res.code);
+        localStorage.setItem('lastLoginCode', res.code);
         localStorage.setItem('userEmail', res.email);
         if (res.sessionToken) localStorage.setItem('sessionToken', res.sessionToken);
         localStorage.setItem('userData', JSON.stringify(res));
@@ -274,7 +297,7 @@ export class PaymentResultComponent implements OnInit, OnDestroy {
         this.router.navigate(['/dashboard']);
       },
       error: () => {
-        this.router.navigate(['/'], { queryParams: { code, paid: '1' } });
+        this.router.navigate(['/login'], { queryParams: { code, paid: '1' } });
       }
     });
   }

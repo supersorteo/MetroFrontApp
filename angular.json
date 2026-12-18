@@ -30,6 +30,8 @@
               "src/assets",
               "src/manifest.webmanifest",
               "src/manifest.admin.webmanifest",
+              { "glob": "_redirects", "input": "src", "output": "/" },
+              { "glob": "_headers", "input": "src", "output": "/" },
               "src/robots.txt",
               "src/sitemap.xml",
               "src/googlef420c3cb60619710.html",
@@ -53,7 +55,9 @@
               "src/styles.scss",
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/bootstrap-icons/font/bootstrap-icons.css",
-              "node_modules/@fortawesome/fontawesome-free/css/all.min.css",
+              "node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css",
+              "node_modules/@fortawesome/fontawesome-free/css/solid.min.css",
+              "node_modules/@fortawesome/fontawesome-free/css/brands.min.css",
               "src/styles/flag-icons.scss"
             ],
             "scripts": [
@@ -74,13 +78,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "4mb",
-                  "maximumError": "5mb"
+                  "maximumWarning": "2mb",
+                  "maximumError": "3mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2mb",
-                  "maximumError": "4mb"
+                  "maximumWarning": "150kb",
+                  "maximumError": "300kb"
                 }
               ],
               "outputHashing": "all",

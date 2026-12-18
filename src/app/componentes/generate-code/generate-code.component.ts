@@ -1,11 +1,13 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
 import { Admin, AdminMembershipLimits, AdminService } from '../../servicios/admin.service';
+import { EmpresaVerificacionService, VerificacionAdminDto } from '../../servicios/empresa-verificacion.service';
 import { Tarea, TareaService } from '../../servicios/tarea.service';
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { LegacyCodeService, LegacyCodeDTO, LegacyImportResult } from '../../servicios/legacy-code.service';
@@ -25,6 +27,7 @@ interface AccessCode {
   remainingTime?: string;
   disabled?: boolean;
   maxDevices?: number | null;
+  empresaCount?: number;
 }
 
 @Component({
@@ -82,9 +85,20 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   };
 
   showAjustePreciosPanel = false;
+
+  showVerifPreciosModal = false;
+  verificacionesPendientes: VerificacionAdminDto[] = [];
+  verificacionesLoading = false;
+  verifPreciosDraft = { p3usd: 8, p6usd: 14, p12usd: 21, p3local: 0, p6local: 0, p12local: 0, tasaCambio: 0 };
+  preciosVerifSaving = false;
   porcentajeSubirAdmin: number | null = null;
   porcentajeBajarAdmin: number | null = null;
   factorAdmin = 1;
+
+  showAjusteMaterialesPanel = false;
+  porcentajeSubirMaterial: number | null = null;
+  porcentajeBajarMaterial: number | null = null;
+  factorMaterial = 1;
 
   editAdminNombre = '';
   editAdminUsername = '';
@@ -97,6 +111,10 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   membershipLimits: AdminMembershipLimits | null = null;
   limitsDraft: AdminMembershipLimits | null = null;
   limitsSaving = false;
+
+  mensajeBurbuja = '';
+  showMensajeModal = false;
+  mensajeBurbujaEdit = '';
 
   totalCodes = 0;
   activeCodes = 0;
@@ -117,12 +135,23 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   legacyImportResult: LegacyImportResult | null = null;
   legacyStats = { total: 0, vigentes: 0, vencidos: 0, reclamados: 0 };
 
+  showExpiryBtn = false;
+  private readonly _expiryKeyHandler = (e: KeyboardEvent) => {
+    if (e.ctrlKey && e.altKey && e.key === 'p') {
+      e.preventDefault();
+      this.showExpiryBtn = !this.showExpiryBtn;
+    }
+  };
+
   editingExpiryCode: string | null = null;
   expiryEditRegistro = '';
   expiryEditVencimiento = '';
 
   editingMaxDevicesCode: string | null = null;
   maxDevicesDraft: number = 2;
+
+  editingEmailCode: string | null = null;
+  emailDraft = '';
 
   activeSessions: Map<string, number> = new Map();
   sessionLimits: Map<string, number> = new Map();
@@ -145,6 +174,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       { id: 'sec-generate',        label: 'Generar',       icon: '⊕' },
       { id: 'sec-codes',           label: 'Códigos',       icon: '▤' },
       ...(this.admin?.pais === 'argentina' ? [{ id: 'sec-legacy', label: 'Legacy', icon: '◷' }] : []),
+      { id: 'sec-mensaje',          label: 'Mensaje',       icon: '💬' },
+      { id: 'sec-verificaciones',  label: 'Verificaciones', icon: '⊛' },
       { id: 'tarea-form-section',  label: 'Tareas',        icon: '✓' },
       { id: 'precio-form-section', label: 'Materiales',    icon: '◫' },
     ];
@@ -162,6 +193,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private timer: any;
   private sessionPollInterval: any;
+  private adminEventSource: EventSource | null = null;
   private preciosBuscarTimer: any;
 
   constructor(
@@ -172,7 +204,9 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     private uiDialog: UiDialogService,
     private ajustePrecioService: AjustePrecioService,
     private legacyCodeService: LegacyCodeService,
-    private adminPrecioMaterialService: AdminPrecioMaterialService
+    private adminPrecioMaterialService: AdminPrecioMaterialService,
+    private http: HttpClient,
+    private verifService: EmpresaVerificacionService
   ) {}
 
   private readonly ADMIN_MANIFEST = '/manifest.admin.webmanifest';
@@ -201,19 +235,25 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.swapManifest(this.ADMIN_MANIFEST);
     this.admin = admin;
+    document.addEventListener('keydown', this._expiryKeyHandler);
     this.loadCodes();
     this.loadTareas();
     this.loadMembershipLimits();
     if (admin.pais === 'argentina') this.loadLegacyCodes();
+    this.factorMaterial = this.ajustePrecioService.getMaterialAdminFactorLocal(admin.pais);
+    this.ajustePrecioService.syncMaterialAdminFactor(admin.pais);
     this.loadAdminPrecios();
     this.loadAdminPreciosCategorias();
+    this.cargarVerificacionesPendientes();
     this.timer = setInterval(() => this.updateRemainingTimes(), 1000);
     this.sessionPollInterval = setInterval(() => this.loadActiveSessions(), 10000);
+    this.subscribeToAdminEvents();
+    this.cargarMensajeBurbuja();
   }
 
   ngAfterViewInit(): void {
     const ids = ['sec-stats', 'sec-limits', 'sec-generate', 'sec-codes',
-                 'sec-legacy', 'tarea-form-section', 'precio-form-section'];
+                 'sec-legacy', 'sec-mensaje', 'sec-verificaciones', 'tarea-form-section', 'precio-form-section'];
     this.sectionObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
@@ -229,8 +269,10 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('keydown', this._expiryKeyHandler);
     if (this.timer) clearInterval(this.timer);
     if (this.sessionPollInterval) clearInterval(this.sessionPollInterval);
+    this.adminEventSource?.close();
     if (this.preciosBuscarTimer) clearTimeout(this.preciosBuscarTimer);
     this.sectionObserver?.disconnect();
     this.restoreManifest();
@@ -240,7 +282,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.uiDialog.confirmLogout().then(confirmed => {
       if (confirmed) {
         this.adminService.logout();
-        this.router.navigate(['/'], { queryParams: { admin: '1' } });
+        this.router.navigate(['/login'], { queryParams: { admin: '1' } });
       }
     });
   }
@@ -252,6 +294,45 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.router.navigate(['/']);
+  }
+
+  private subscribeToAdminEvents(): void {
+    this.adminEventSource?.close();
+    this.adminEventSource = this.authService.getAdminEventSource();
+    this.adminEventSource.addEventListener('code-registered', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('legacy-claimed', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadLegacyCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('code-reactivated', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('code-paid', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.loadCodes();
+      }
+    });
+    this.adminEventSource.addEventListener('verificacion-solicitada', (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
+        this.cargarVerificacionesPendientes();
+      }
+    });
+    this.adminEventSource.onerror = () => {
+      this.adminEventSource?.close();
+      setTimeout(() => this.subscribeToAdminEvents(), 5000);
+    };
   }
 
   loadCodes(): void {
@@ -566,6 +647,33 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  cargarMensajeBurbuja(): void {
+    this.adminService.getMensajeBurbuja(this.admin.pais).subscribe(msg => {
+      this.mensajeBurbuja = msg;
+    });
+  }
+
+  abrirMensajeModal(): void {
+    this.mensajeBurbujaEdit = this.mensajeBurbuja;
+    this.showMensajeModal = true;
+  }
+
+  cerrarMensajeModal(): void {
+    this.showMensajeModal = false;
+  }
+
+  guardarMensajeBurbuja(): void {
+    this.adminService.updateMensajeBurbuja(this.admin.id, this.mensajeBurbujaEdit).subscribe(ok => {
+      if (ok) {
+        this.mensajeBurbuja = this.mensajeBurbujaEdit;
+        this.showMensajeModal = false;
+        this.uiDialog.success({ title: 'Guardado', text: 'Mensaje actualizado correctamente.' });
+      } else {
+        this.uiDialog.error({ title: 'Error', text: 'No se pudo guardar el mensaje.' });
+      }
+    });
+  }
+
   openLimitsPanel(): void {
     const base = this.membershipLimits ?? {
       id: this.admin.id,
@@ -585,10 +693,17 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       precio3Meses: null,
       precio6Meses: null,
       precio12Meses: null,
-      moneda: null
+      moneda: null,
+      tasaCambio: null,
+      tasaActual: null,
+      precioVerif3mUsd: null,
+      precioVerif6mUsd: null,
+      precioVerif12mUsd: null
     };
 
     this.limitsDraft = { ...base };
+    this.initTasa();
+    this.initPreciosUsd();
     this.showLimitsPanel = true;
   }
 
@@ -596,6 +711,237 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.showLimitsPanel = false;
     this.limitsDraft = null;
     this.limitsSaving = false;
+  }
+
+  readonly basePlansUsd: Record<number, number> = { 3: 10, 6: 18, 12: 30 };
+
+  /* USD de trabajo por plan (editable en la UI, NO se persiste como campo directo) */
+  preciosUsd: Record<number, number> = { 3: 10, 6: 18, 12: 30 };
+
+  /** Inicializa preciosUsd al abrir el panel: deriva USD de precio_local / tasa, o usa base. */
+  private initPreciosUsd(): void {
+    const d = this.limitsDraft;
+    if (!d) return;
+    const tasa = d.tasaCambio ?? d.tasaActual ?? 0;
+    for (const m of [3, 6, 12] as const) {
+      const local = m === 3 ? d.precio3Meses : m === 6 ? d.precio6Meses : d.precio12Meses;
+      this.preciosUsd[m] = (local && local > 0 && tasa > 0)
+        ? parseFloat((local / tasa).toFixed(4))
+        : this.basePlansUsd[m];
+    }
+  }
+
+  tasaRefreshing = false;
+  tasaStatus: 'api' | 'fallback' | 'error' | null = null;
+
+  verifTasaRefreshing = false;
+  verifTasaStatus: 'api' | 'fallback' | 'error' | null = null;
+
+  /** Pre-carga la tasa con tasaActual si tasaCambio no está guardada. */
+  private initTasa(): void {
+    if (this.limitsDraft && (!this.limitsDraft.tasaCambio || this.limitsDraft.tasaCambio <= 0)) {
+      this.limitsDraft.tasaCambio = this.limitsDraft.tasaActual ?? null;
+    }
+    this.tasaStatus = null;
+  }
+
+  /** Consulta la API live, invalida caché en el backend y actualiza el campo de tasa. */
+  refreshTasa(): void {
+    if (!this.limitsDraft?.moneda || this.tasaRefreshing) return;
+    this.tasaRefreshing = true;
+    this.tasaStatus = null;
+    this.adminService.getFxRate(this.limitsDraft.moneda).subscribe({
+      next: (res) => {
+        this.tasaRefreshing = false;
+        if (res?.rate) {
+          this.limitsDraft!.tasaCambio = res.rate;
+          this.tasaStatus = res.fromApi ? 'api' : 'fallback';
+          this.initPreciosUsd();
+          this.onTasaCambioChange();
+        } else {
+          this.tasaStatus = 'error';
+        }
+      },
+      error: () => {
+        this.tasaRefreshing = false;
+        this.tasaStatus = 'error';
+      }
+    });
+  }
+
+  /** Limpia la tasa guardada → al guardar, el backend vuelve a usar la API automáticamente. */
+  clearTasa(): void {
+    if (!this.limitsDraft) return;
+    this.limitsDraft.tasaCambio = null;
+    this.tasaStatus = null;
+    this.initPreciosUsd();
+  }
+
+  refreshVerifTasa(): void {
+    if (!this.membershipLimits?.moneda || this.verifTasaRefreshing) return;
+    this.verifTasaRefreshing = true;
+    this.verifTasaStatus = null;
+    this.adminService.getFxRate(this.membershipLimits.moneda).subscribe({
+      next: (res) => {
+        this.verifTasaRefreshing = false;
+        if (res?.rate) {
+          this.verifPreciosDraft.tasaCambio = res.rate;
+          this.verifTasaStatus = res.fromApi ? 'api' : 'fallback';
+          this.onVerifTasaChange();
+        } else {
+          this.verifTasaStatus = 'error';
+        }
+      },
+      error: () => {
+        this.verifTasaRefreshing = false;
+        this.verifTasaStatus = 'error';
+      }
+    });
+  }
+
+  clearVerifTasa(): void {
+    this.verifPreciosDraft.tasaCambio = 0;
+    this.verifTasaStatus = null;
+    this.onVerifTasaChange();
+  }
+
+  /** Admin cambió la TASA → recalcula precios locales desde USD de trabajo × tasa nueva. */
+  onTasaCambioChange(): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const t = d.tasaCambio;
+    d.precio3Meses  = Math.round(this.preciosUsd[3]  * t);
+    d.precio6Meses  = Math.round(this.preciosUsd[6]  * t);
+    d.precio12Meses = Math.round(this.preciosUsd[12] * t);
+  }
+
+  /** Admin cambió el precio LOCAL → actualiza el USD de trabajo correspondiente. */
+  onLocalPriceChange(meses: 3 | 6 | 12): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const local = meses === 3 ? d.precio3Meses : meses === 6 ? d.precio6Meses : d.precio12Meses;
+    this.preciosUsd[meses] = (local && local > 0)
+      ? parseFloat((local / d.tasaCambio).toFixed(4))
+      : this.basePlansUsd[meses];
+  }
+
+  /** Admin cambió el precio USD → recalcula precio local × tasa. */
+  onUsdPriceChange(meses: 3 | 6 | 12): void {
+    const d = this.limitsDraft;
+    if (!d || !d.tasaCambio || d.tasaCambio <= 0) return;
+    const local = Math.round(this.preciosUsd[meses] * d.tasaCambio);
+    if (meses === 3)  d.precio3Meses  = local;
+    if (meses === 6)  d.precio6Meses  = local;
+    if (meses === 12) d.precio12Meses = local;
+  }
+
+  abrirVerifPreciosModal(): void {
+    const limits = this.membershipLimits;
+    const tasa = limits?.tasaCambio ?? limits?.tasaActual ?? 0;
+    const p3 = limits?.precioVerif3mUsd ?? 8;
+    const p6 = limits?.precioVerif6mUsd ?? 14;
+    const p12 = limits?.precioVerif12mUsd ?? 21;
+    this.verifPreciosDraft = {
+      p3usd: p3, p6usd: p6, p12usd: p12,
+      p3local: tasa > 0 ? Math.round(p3 * tasa) : 0,
+      p6local: tasa > 0 ? Math.round(p6 * tasa) : 0,
+      p12local: tasa > 0 ? Math.round(p12 * tasa) : 0,
+      tasaCambio: tasa
+    };
+    this.showVerifPreciosModal = true;
+  }
+
+  cerrarVerifPreciosModal(): void {
+    this.showVerifPreciosModal = false;
+  }
+
+  onVerifTasaChange(): void {
+    const t = this.verifPreciosDraft.tasaCambio;
+    if (!t || t <= 0) return;
+    this.verifPreciosDraft.p3local  = Math.round(this.verifPreciosDraft.p3usd  * t);
+    this.verifPreciosDraft.p6local  = Math.round(this.verifPreciosDraft.p6usd  * t);
+    this.verifPreciosDraft.p12local = Math.round(this.verifPreciosDraft.p12usd * t);
+  }
+
+  onVerifUsdChange(m: 3 | 6 | 12): void {
+    const t = this.verifPreciosDraft.tasaCambio;
+    if (!t || t <= 0) return;
+    if (m === 3)  this.verifPreciosDraft.p3local  = Math.round(this.verifPreciosDraft.p3usd  * t);
+    if (m === 6)  this.verifPreciosDraft.p6local  = Math.round(this.verifPreciosDraft.p6usd  * t);
+    if (m === 12) this.verifPreciosDraft.p12local = Math.round(this.verifPreciosDraft.p12usd * t);
+  }
+
+  onVerifLocalChange(m: 3 | 6 | 12): void {
+    const t = this.verifPreciosDraft.tasaCambio;
+    if (!t || t <= 0) return;
+    if (m === 3)  this.verifPreciosDraft.p3usd  = parseFloat((this.verifPreciosDraft.p3local  / t).toFixed(4));
+    if (m === 6)  this.verifPreciosDraft.p6usd  = parseFloat((this.verifPreciosDraft.p6local  / t).toFixed(4));
+    if (m === 12) this.verifPreciosDraft.p12usd = parseFloat((this.verifPreciosDraft.p12local / t).toFixed(4));
+  }
+
+  cargarVerificacionesPendientes(): void {
+    this.verificacionesLoading = true;
+    this.verifService.getAll().subscribe({
+      next: data => { this.verificacionesPendientes = data; this.verificacionesLoading = false; },
+      error: () => { this.verificacionesLoading = false; }
+    });
+  }
+
+  activarVerificacion(id: number): void {
+    this.uiDialog.confirm({ title: '¿Activar verificación?', text: 'Se marcará como ACTIVA y comenzará la vigencia.', confirmText: 'Activar', cancelText: 'Cancelar' }).then(ok => {
+      if (!ok) return;
+      this.verifService.activar(id).subscribe({
+        next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Verificación activada', text: '' }); },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo activar.' })
+      });
+    });
+  }
+
+  cancelarVerificacionAdmin(id: number): void {
+    this.uiDialog.confirm({
+      title: 'Cancelar verificación',
+      text: '¿Confirmás que querés cancelar esta verificación?',
+      confirmText: 'Cancelar verificación',
+      cancelText: 'No, volver',
+      tone: 'danger'
+    }).then(ok => {
+      if (!ok) return;
+      this.verifService.cancelar(id).subscribe({
+        next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Verificación cancelada', text: '' }); },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo cancelar.' })
+      });
+    });
+  }
+
+  eliminarVerificacionAdmin(id: number): void {
+    this.uiDialog.confirm({ title: '¿Eliminar verificación?', text: 'Se elimina el registro de verificación. La empresa no se elimina.', confirmText: 'Eliminar', cancelText: 'No' }).then(ok => {
+      if (!ok) return;
+      this.verifService.eliminar(id).subscribe({
+        next: () => { this.cargarVerificacionesPendientes(); this.uiDialog.success({ title: 'Eliminada', text: '' }); },
+        error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo eliminar.' })
+      });
+    });
+  }
+
+  guardarPreciosVerif(): void {
+    const id = this.admin?.id;
+    if (!id) return;
+    this.preciosVerifSaving = true;
+    const base = this.membershipLimits ?? ({} as any);
+    const payload = { ...base, precioVerif3mUsd: this.verifPreciosDraft.p3usd, precioVerif6mUsd: this.verifPreciosDraft.p6usd, precioVerif12mUsd: this.verifPreciosDraft.p12usd };
+    this.adminService.updateLimits(id, payload).subscribe({
+      next: () => {
+        this.preciosVerifSaving = false;
+        if (this.membershipLimits) {
+          this.membershipLimits.precioVerif3mUsd  = this.verifPreciosDraft.p3usd;
+          this.membershipLimits.precioVerif6mUsd  = this.verifPreciosDraft.p6usd;
+          this.membershipLimits.precioVerif12mUsd = this.verifPreciosDraft.p12usd;
+        }
+        this.cerrarVerifPreciosModal();
+        this.uiDialog.success({ title: 'Precios guardados', text: '' });
+      },
+      error: () => { this.preciosVerifSaving = false; this.uiDialog.error({ title: 'Error', text: 'No se pudieron guardar.' }); }
+    });
   }
 
   async saveLimits(): Promise<void> {
@@ -908,6 +1254,83 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.tareaForm = { tarea: '', descripcion: '', costo: 0, rubro: '', categoria: '', area: 1, descuento: 0 };
   }
 
+  get factorMaterialDisplay(): string {
+    if (this.factorMaterial === 1) return 'Sin ajuste';
+    const pct = (this.factorMaterial - 1) * 100;
+    return pct > 0 ? `+${pct.toFixed(4)}%` : `${pct.toFixed(4)}%`;
+  }
+
+  async ajustarPreciosMaterial(): Promise<void> {
+    const porcentaje = parseFloat(String(this.porcentajeSubirMaterial));
+    if (isNaN(porcentaje) || porcentaje <= 0 || porcentaje > 500) {
+      this.uiDialog.warning({ title: 'Valor inválido', text: 'Ingresá un porcentaje entre 0.01 y 500.' });
+      return;
+    }
+    if (!this.adminPrecios.length) {
+      this.uiDialog.warning({ title: 'Sin materiales', text: 'No hay materiales en el catálogo para ajustar.' });
+      return;
+    }
+    const confirmed = await this.uiDialog.confirm({
+      title: `Subir precios de materiales ${porcentaje}%`,
+      text: `Los precios de materiales de ${this.admin.pais} se incrementarán un ${porcentaje}% para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, subir',
+      cancelText: 'Cancelar',
+      tone: 'primary',
+      icon: 'question'
+    });
+    if (!confirmed) return;
+    const delta = 1 + porcentaje / 100;
+    this.factorMaterial = Math.round(this.factorMaterial * delta * 1_000_000) / 1_000_000;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'subir', porcentaje);
+    this.porcentajeSubirMaterial = null;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Lista actualizada', text: `Precios de materiales incrementados en ${porcentaje}% para todos los usuarios de ${this.admin.pais}.` });
+  }
+
+  async disminuirPreciosMaterial(): Promise<void> {
+    const porcentaje = parseFloat(String(this.porcentajeBajarMaterial));
+    if (isNaN(porcentaje) || porcentaje <= 0 || porcentaje > 100) {
+      this.uiDialog.warning({ title: 'Valor inválido', text: 'Ingresá un porcentaje entre 0.01 y 100.' });
+      return;
+    }
+    if (!this.adminPrecios.length) {
+      this.uiDialog.warning({ title: 'Sin materiales', text: 'No hay materiales en el catálogo para ajustar.' });
+      return;
+    }
+    const confirmed = await this.uiDialog.confirm({
+      title: `Bajar precios de materiales ${porcentaje}%`,
+      text: `Los precios de materiales de ${this.admin.pais} se reducirán un ${porcentaje}% para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, bajar',
+      cancelText: 'Cancelar',
+      tone: 'warning',
+      icon: 'warning'
+    });
+    if (!confirmed) return;
+    const delta = 1 - porcentaje / 100;
+    this.factorMaterial = Math.round(this.factorMaterial * delta * 1_000_000) / 1_000_000;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'bajar', porcentaje);
+    this.porcentajeBajarMaterial = null;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Lista actualizada', text: `Precios de materiales reducidos en ${porcentaje}% para todos los usuarios de ${this.admin.pais}.` });
+  }
+
+  async reestablecerPreciosMaterial(): Promise<void> {
+    const confirmed = await this.uiDialog.confirm({
+      title: 'Restablecer precios de materiales',
+      text: `Se eliminarán todos los ajustes activos y los precios de materiales de ${this.admin.pais} volverán a sus valores originales para todos los usuarios. ¿Confirmas?`,
+      confirmText: 'Sí, restablecer',
+      cancelText: 'Cancelar',
+      tone: 'warning',
+      icon: 'warning'
+    });
+    if (!confirmed) return;
+    this.ajustePrecioService.aplicarAjusteMaterialAdmin(this.admin.pais, 'reestablecer');
+    this.factorMaterial = 1;
+    this.showAjusteMaterialesPanel = false;
+    this.loadAdminPrecios();
+    this.uiDialog.success({ title: 'Precios restablecidos', text: `Se restauraron los precios originales de materiales para todos los usuarios de ${this.admin.pais}.` });
+  }
+
   // ── PRECIOS DE MATERIALES ADMIN ──────────────────────────────────────
   adminPrecios: PrecioMaterial[] = [];
   adminPreciosTotal = 0;
@@ -1018,7 +1441,9 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       this.adminPreciosBuscar, this.adminPreciosCategoriasSeleccionadas
     ).subscribe({
       next: page => {
-        this.adminPrecios = page.content;
+        this.adminPrecios = this.factorMaterial !== 1
+          ? page.content.map(p => ({ ...p, precio: p.precio * this.factorMaterial }))
+          : page.content;
         this.adminPreciosTotal = page.totalElements;
         this.adminPreciosTotalPages = page.totalPages;
         this.adminPreciosLoading = false;
@@ -1217,10 +1642,14 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   isLegacyVigente(lc: LegacyCodeDTO): boolean {
-    if (!lc.fechaVencimiento) return false;
+    if (!lc.fechaVencimiento || lc.migrated) return false;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return this.parseLegacyDate(lc.fechaVencimiento) >= today;
+  }
+
+  isLegacyMigrado(lc: LegacyCodeDTO): boolean {
+    return !!lc.migrated;
   }
 
   async deleteLegacyCode(lc: LegacyCodeDTO): Promise<void> {
@@ -1432,6 +1861,36 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.editingMaxDevicesCode = null;
   }
 
+  openEmailEdit(item: AccessCode): void {
+    this.editingEmailCode = item.code;
+    this.emailDraft = item.email ?? '';
+  }
+
+  closeEmailEdit(): void {
+    this.editingEmailCode = null;
+    this.emailDraft = '';
+  }
+
+  applyEmailEdit(): void {
+    const code = this.editingEmailCode;
+    if (!code || !this.emailDraft.trim()) {
+      this.uiDialog.warning({ title: 'Campo requerido', text: 'El email no puede estar vacío.' });
+      return;
+    }
+    this.authService.updateCodeEmail(code, this.emailDraft.trim()).subscribe({
+      next: (res: any) => {
+        this.editingEmailCode = null;
+        const item = this.codes.find(c => c.code === code);
+        if (item) item.email = res.email;
+        this.uiDialog.success({ title: 'Email actualizado', text: `Código ${code} → ${res.email}` });
+      },
+      error: (err: any) => {
+        const msg = err?.error?.error ?? err?.message ?? 'Error al actualizar el email.';
+        this.uiDialog.error({ title: 'No se pudo actualizar', text: msg });
+      }
+    });
+  }
+
   applyMaxDevices(): void {
     const code = this.editingMaxDevicesCode;
     if (!code) return;
@@ -1568,4 +2027,5 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo resetear el código.' })
     });
   }
+
 }
