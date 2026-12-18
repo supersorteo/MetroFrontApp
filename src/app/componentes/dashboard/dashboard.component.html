@@ -81,7 +81,7 @@
 <section class="demo-tour-dialog" *ngIf="showDemoTourWelcome" role="dialog" aria-modal="true" aria-labelledby="demo-tour-welcome-title">
   <button class="demo-tour-close" type="button" aria-label="Cerrar tour" (click)="cerrarDemoTour()">×</button>
   <span class="demo-tour-eyebrow">Bienvenido a METRO</span>
-  <h2 id="demo-tour-welcome-title">Explora el dashboard</h2>
+  <h2 id="demo-tour-welcome-title">EXPLORA LO NUEVO</h2>
   <p>Te mostramos cómo buscar tareas y conocer las herramientas principales del modo demo.</p>
   <div class="demo-tour-actions">
     <button type="button" class="demo-tour-button demo-tour-button--secondary" (click)="cerrarDemoTour()">Cerrar</button>
@@ -252,12 +252,70 @@
 
     </div>
 
-    <ul class="list-unstyled d-flex flex-column align-items-center">
+    <div class="sidebar-session-row w-100 d-flex align-items-center justify-content-center gap-2 mt-2">
 
-      <li class="w-100 anuncio-sidebar" *ngIf="mensajeBurbuja">
-        <div class="anuncio-sidebar__icon"><i class="bi bi-megaphone-fill" aria-hidden="true"></i></div>
-        <span class="anuncio-sidebar__texto">{{ mensajeBurbuja }}</span>
-      </li>
+      <ul class="sidebar-session-actions list-unstyled w-100">
+
+        <li class="w-100 anuncio-sidebar" *ngIf="mensajeBurbuja">
+          <div class="anuncio-sidebar__icon"><i class="bi bi-megaphone-fill" aria-hidden="true"></i></div>
+          <span class="anuncio-sidebar__texto">{{ mensajeBurbuja }}</span>
+        </li>
+
+      </ul>
+
+      <div class="sidebar-session-main w-100">
+
+        <div class="menu-panel__connection">
+          <div class="conn-pill"
+               [class.conn-pill--offline]="!offlineStatus.isOnline()"
+               [class.conn-pill--syncing]="offlineSync.isSyncing()"
+               [class.conn-pill--pending]="offlineStatus.isOnline() && offlineSync.hasPendingOps() && !offlineSync.isSyncing()">
+
+            @if (offlineSync.isSyncing()) {
+              <i class="bi bi-arrow-repeat conn-pill__icon conn-pill__icon--spin"></i>
+            } @else if (!offlineStatus.isOnline()) {
+              <i class="bi bi-wifi-off conn-pill__icon"></i>
+            } @else if (offlineSync.hasPendingOps()) {
+              <i class="bi bi-cloud-upload conn-pill__icon"></i>
+            } @else {
+              <i class="bi bi-wifi conn-pill__icon"></i>
+            }
+
+            @if (offlineSync.hasPendingOps() && !offlineSync.isSyncing()) {
+              <span class="conn-pill__count">{{ offlineSync.pendingOpsCount() }}</span>
+            }
+
+            <div class="conn-pill__tooltip">
+              @if (offlineSync.isSyncing()) {
+                <span>Sincronizando {{ offlineSync.pendingOpsCount() }} cambio(s)...</span>
+              } @else if (!offlineStatus.isOnline()) {
+                <span>Sin conexión · La app sigue funcionando</span>
+                @if (offlineSync.hasPendingOps()) {
+                  <span class="conn-pill__tooltip-sub">{{ offlineSync.pendingOpsCount() }} cambio(s) se sincronizarán al volver la conexión</span>
+                }
+              } @else if (offlineSync.hasPendingOps()) {
+                <span>{{ offlineSync.pendingOpsCount() }} cambio(s) sin sincronizar</span>
+                <button class="conn-pill__sync-btn" type="button" (click)="triggerManualSync()">
+                  <i class="bi bi-arrow-repeat"></i> Sincronizar ahora
+                </button>
+              } @else {
+                <span>Conectado</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary logout-button1" (click)="logout()">
+
+          Cerrar sesión
+
+        </button>
+
+      </div>
+
+    </div>
+
+    <ul class="list-unstyled d-flex flex-column align-items-center">
 
       <!-- METRO versión anterior — comentado temporalmente
       <li class="w-100 mt-2 text-center">
@@ -373,56 +431,6 @@
         <button class="btn btn-outline-primary btn-block w-100 animate" (click)="compartirApp(); toggleMenuPanel()">
 
           <i class="bi bi-share me-1" aria-hidden="true"></i>COMPARTIR APP
-
-        </button>
-
-      </li>
-
-      <li class="w-100 d-flex align-items-center justify-content-center gap-2 mt-2 sidebar-session-row">
-
-        <div class="menu-panel__connection">
-          <div class="conn-pill"
-               [class.conn-pill--offline]="!offlineStatus.isOnline()"
-               [class.conn-pill--syncing]="offlineSync.isSyncing()"
-               [class.conn-pill--pending]="offlineStatus.isOnline() && offlineSync.hasPendingOps() && !offlineSync.isSyncing()">
-
-            @if (offlineSync.isSyncing()) {
-              <i class="bi bi-arrow-repeat conn-pill__icon conn-pill__icon--spin"></i>
-            } @else if (!offlineStatus.isOnline()) {
-              <i class="bi bi-wifi-off conn-pill__icon"></i>
-            } @else if (offlineSync.hasPendingOps()) {
-              <i class="bi bi-cloud-upload conn-pill__icon"></i>
-            } @else {
-              <i class="bi bi-wifi conn-pill__icon"></i>
-            }
-
-            @if (offlineSync.hasPendingOps() && !offlineSync.isSyncing()) {
-              <span class="conn-pill__count">{{ offlineSync.pendingOpsCount() }}</span>
-            }
-
-            <div class="conn-pill__tooltip">
-              @if (offlineSync.isSyncing()) {
-                <span>Sincronizando {{ offlineSync.pendingOpsCount() }} cambio(s)...</span>
-              } @else if (!offlineStatus.isOnline()) {
-                <span>Sin conexión · La app sigue funcionando</span>
-                @if (offlineSync.hasPendingOps()) {
-                  <span class="conn-pill__tooltip-sub">{{ offlineSync.pendingOpsCount() }} cambio(s) se sincronizarán al volver la conexión</span>
-                }
-              } @else if (offlineSync.hasPendingOps()) {
-                <span>{{ offlineSync.pendingOpsCount() }} cambio(s) sin sincronizar</span>
-                <button class="conn-pill__sync-btn" type="button" (click)="triggerManualSync()">
-                  <i class="bi bi-arrow-repeat"></i> Sincronizar ahora
-                </button>
-              } @else {
-                <span>Conectado</span>
-              }
-            </div>
-          </div>
-        </div>
-
-        <button class="btn btn-secondary logout-button1" (click)="logout()">
-
-          Cerrar sesión
 
         </button>
 
@@ -1413,6 +1421,28 @@
 
       </div>
 
+      <div class="w-100 d-flex justify-content-center align-items-center mb-0" style="gap: 8px;">
+
+        <button *ngIf="activeTaskTab === 'catalogo'" id="demoTourProvince" type="button" class="btn btn-success animate flex-grow-1 task-toolbar-muted-button" style="font-weight:bold; height: 25px; padding: 0 0.5rem; display: inline-flex; align-items: center; justify-content: center; line-height: 1; border-radius: 4px; box-shadow: 0 2px 8px #0001;" data-bs-toggle="modal" data-bs-target="#provinciaModal">
+
+          <i class="bi bi-geo-alt"></i> {{ provinciaSeleccionada ? 'Provincia: ' + provinciaSeleccionada : 'Seleccionar provincia' }}
+
+        </button>
+
+        <button *ngIf="activeTaskTab === 'catalogo'" id="recentTasksOpenButton" class="btn btn-success animate flex-grow-0 flex-shrink-0 task-toolbar-muted-button" type="button" data-bs-toggle="modal" data-bs-target="#recentTasksModal" aria-label="Ultimas tareas cotizadas" title="Ultimas tareas cotizadas" style="width: 42px; min-width: 42px; height: 25px; padding: 0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px #0001;">
+
+          <i class="fas fa-history" aria-hidden="true"></i>
+
+        </button>
+
+        <button *ngIf="activeTaskTab === 'catalogo'" id="ajustesListaOpenButton" class="btn btn-success animate flex-grow-0 flex-shrink-0 task-toolbar-muted-button" type="button" data-bs-toggle="modal" data-bs-target="#ajustesListaModal" aria-label="Ajustes de la lista" title="Ajustes de la lista" style="width: 42px; min-width: 42px; height: 25px; padding: 0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px #0001;">
+
+          <i class="fas fa-cog" aria-hidden="true"></i>
+
+        </button>
+
+      </div>
+
       <div class="tab-content task-tabs__content">
 
         <div class="tab-pane fade" [class.show]="activeTaskTab === 'catalogo'" [class.active]="activeTaskTab === 'catalogo'">
@@ -1437,23 +1467,77 @@
 
           <div class="task-help-row">
 
-            <small class="task-search-hint">Ej.: pintura interior, hormigon, 2500</small>
+            <div class="task-filter-dropdown">
+
+              <button
+                type="button"
+                class="task-filter-trigger"
+                [class.is-open]="filtroTareasDropdownOpen"
+                [attr.aria-expanded]="filtroTareasDropdownOpen"
+                aria-haspopup="listbox"
+                aria-label="Filtrar tareas por rubro o categoría"
+                (click)="toggleFiltroTareasDropdown()">
+                <i class="bi bi-funnel-fill" aria-hidden="true"></i>
+                <span>{{ filtroTareaLabel }}</span>
+                <i class="bi bi-chevron-down task-filter-trigger__chevron" aria-hidden="true"></i>
+              </button>
+
+              <div class="task-filter-menu" *ngIf="filtroTareasDropdownOpen" role="listbox" aria-label="Opciones de filtro">
+
+                <button
+                  type="button"
+                  class="task-filter-option"
+                  [class.is-selected]="!filtroTarea"
+                  role="option"
+                  [attr.aria-selected]="!filtroTarea"
+                  (click)="seleccionarFiltroTarea('')">
+                  <span class="task-filter-option__icon"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i></span>
+                  <span class="task-filter-option__content">
+                    <strong>Todos</strong>
+                    <small>Mostrar todas las tareas</small>
+                  </span>
+                  <i *ngIf="!filtroTarea" class="bi bi-check2 task-filter-option__check" aria-hidden="true"></i>
+                </button>
+
+                <div class="task-filter-menu__group" *ngIf="rubrosTareas.length > 0">Rubros</div>
+                <button
+                  *ngFor="let rubro of rubrosTareas"
+                  type="button"
+                  class="task-filter-option"
+                  [class.is-selected]="filtroTarea === 'rubro|' + rubro"
+                  role="option"
+                  [attr.aria-selected]="filtroTarea === 'rubro|' + rubro"
+                  (click)="seleccionarFiltroTarea('rubro|' + rubro)">
+                  <span class="task-filter-option__icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
+                  <span class="task-filter-option__content"><strong>{{ rubro }}</strong></span>
+                  <i *ngIf="filtroTarea === 'rubro|' + rubro" class="bi bi-check2 task-filter-option__check" aria-hidden="true"></i>
+                </button>
+
+                <div class="task-filter-menu__group" *ngIf="categoriasTareas.length > 0">Categorías</div>
+                <button
+                  *ngFor="let categoria of categoriasTareas"
+                  type="button"
+                  class="task-filter-option"
+                  [class.is-selected]="filtroTarea === 'categoria|' + categoria"
+                  role="option"
+                  [attr.aria-selected]="filtroTarea === 'categoria|' + categoria"
+                  (click)="seleccionarFiltroTarea('categoria|' + categoria)">
+                  <span class="task-filter-option__icon"><i class="bi bi-tag-fill" aria-hidden="true"></i></span>
+                  <span class="task-filter-option__content"><strong>{{ categoria }}</strong></span>
+                  <i *ngIf="filtroTarea === 'categoria|' + categoria" class="bi bi-check2 task-filter-option__check" aria-hidden="true"></i>
+                </button>
+
+              </div>
+
+            </div>
 
             <div class="task-help-actions">
-
-              <button type="button" class="task-help-btn task-help-btn--compact" data-bs-toggle="modal" data-bs-target="#buscadorInfoModal" aria-label="Cómo usar el buscador">
-
-                <i class="fas fa-info-circle" aria-hidden="true"></i>
-
-                <span>Cómo buscar</span>
-
-              </button>
 
               <button type="button" class="task-help-btn task-help-btn--compact" (click)="abrirComoUsarMetro()" aria-haspopup="dialog" aria-controls="comoUsarMetroModal">
 
                 <i class="bi bi-question-circle" aria-hidden="true"></i>
 
-                <span>Cómo usar METRO</span>
+                <span>TUTORIALES</span>
 
               </button>
 
@@ -1546,6 +1630,10 @@
                 </span>
 
               </div>
+
+              <button *ngIf="activeTaskTab === 'personalizadas'" id="ajustesListaOpenButton" class="btn btn-success animate tp-toolbar__settings" type="button" data-bs-toggle="modal" data-bs-target="#ajustesListaModal" aria-label="Ajustes de la lista" title="Ajustes de la lista">
+                <i class="fas fa-cog" aria-hidden="true"></i>
+              </button>
 
               <div class="tp-toolbar__actions">
 
@@ -1665,31 +1753,9 @@
 
       </div>
 
-    <div class="row mt-4">
+    <div class="row mt-4 dashboard-company-actions-row" *ngIf="activeTaskTab === 'catalogo'">
 
-      <div class="w-100 d-flex justify-content-center align-items-center mb-1" style="gap: 8px;">
-
-        <button id="demoTourProvince" type="button" class="btn btn-success animate flex-grow-1" style="font-weight:bold; height: 42px; border-radius: 10px; box-shadow: 0 2px 8px #0001;" data-bs-toggle="modal" data-bs-target="#provinciaModal">
-
-          <i class="bi bi-geo-alt"></i> {{ provinciaSeleccionada ? 'Provincia: ' + provinciaSeleccionada : 'Seleccionar provincia' }}
-
-        </button>
-
-        <button id="recentTasksOpenButton" class="btn btn-success animate flex-grow-0 flex-shrink-0" type="button" data-bs-toggle="modal" data-bs-target="#recentTasksModal" aria-label="Ultimas tareas cotizadas" title="Ultimas tareas cotizadas" style="width: 42px; min-width: 42px; height: 42px; padding: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px #0001;">
-
-          <i class="fas fa-history" aria-hidden="true"></i>
-
-        </button>
-
-        <button id="ajustesListaOpenButton" class="btn btn-success animate flex-grow-0 flex-shrink-0" type="button" data-bs-toggle="modal" data-bs-target="#ajustesListaModal" aria-label="Ajustes de la lista" title="Ajustes de la lista" style="width: 42px; min-width: 42px; height: 42px; padding: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px #0001;">
-
-          <i class="fas fa-cog" aria-hidden="true"></i>
-
-        </button>
-
-      </div>
-
-      <div id="demoTourEmpresa" class="w-100 d-flex justify-content-center align-items-center mb-2" style="gap: 8px;">
+      <div id="demoTourEmpresa" class="w-100 d-flex justify-content-center align-items-center mb-0" style="gap: 8px;">
 
         <button id="demoTourOpenCompanyButton" class="btn btn-success animate flex-grow-1" style="font-weight:bold; border-radius: 10px; box-shadow: 0 2px 8px #0001;" type="button" (click)="openListaEmpresasModal()">
 
@@ -1725,7 +1791,117 @@
 
 </div>
 
-    <!-- Segunda tarjeta: Botones Empresa y Cliente -->
+<div class="floating-toolbar-container">
+
+  <div id="demoTourToolbar" class="floating-toolbar">
+
+    <button id="demoTourBudgetOpenButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--presupuesto" (click)="verPresupuesto()" type="button" aria-label="Ver presupuesto" title="Ver presupuesto">
+
+      <span class="toolbar-item__icon" aria-hidden="true">
+
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41.88 47.94">
+
+          <defs>
+            <linearGradient id="presupuesto-icon-gradient" x1="0" y1="1" x2="0.82" y2="0">
+              <stop offset="0" stop-color="#123b78"/>
+              <stop offset="0.58" stop-color="#2563c7"/>
+              <stop offset="1" stop-color="#73b5ff"/>
+            </linearGradient>
+          </defs>
+
+          <path fill="url(#presupuesto-icon-gradient)" d="m37.1.07L3.32,6.25c-1.93.35-3.32,2.03-3.32,3.99v33.64c0,2.53,2.29,4.45,4.78,3.99l33.78-6.19c1.92-.35,3.32-2.03,3.32-3.98V4.05c0-2.53-2.29-4.44-4.78-3.98ZM12.05,11.89l-5.17,1.11s-.05.03-.06.03c0,0-.03.08-.03.26v6.24c0,.83-.67,1.5-1.5,1.5s-1.5-.67-1.5-1.5v-6.24c0-1.56.85-2.75,2.27-3.18.04-.01.08-.02.12-.03l5.24-1.12c.81-.17,1.61.34,1.78,1.15.17.81-.34,1.61-1.15,1.78Z"/>
+
+        </svg>
+
+      </span>
+
+      <span class="toolbar-item__label">Presupuesto</span>
+
+    </button>
+
+    <button id="demoTourPanelOpenButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--tareas"
+      [class.toolbar-item--has-tasks]="tareasAgregadas.length > 0"
+      (click)="toggleTareasPanel()"
+      type="button"
+      aria-label="Abrir tareas agregadas">
+
+      <span class="toolbar-item__icon" aria-hidden="true">
+
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45.53 26.06">
+
+          <path fill="#5b748f" d="m12.67,3.97h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99Z"/>
+
+          <path fill="#5b748f" d="m.58.58c-.37.37-.58.88-.58,1.41s.21,1.02.58,1.4c.09.09.2.18.3.25.11.07.23.13.35.18.11.05.24.09.37.11.12.03.25.04.39.04.13,0,.26,0,.39-.04.12-.02.25-.06.37-.11.11-.05.23-.11.34-.18.1-.07.21-.16.3-.25.09-.09.18-.2.25-.3.07-.11.13-.23.18-.34.05-.12.09-.25.11-.37.03-.13.04-.26.04-.39,0-.53-.21-1.04-.58-1.41C2.65-.16,1.32-.16.58.58Z"/>
+
+          <path fill="#5b748f" d="m43.54,11.04H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99Z"/>
+
+          <path fill="#5b748f" d="m3.82,12.27c-.05-.12-.11-.24-.18-.35-.07-.1-.16-.21-.25-.3-.74-.74-2.07-.74-2.81,0-.37.37-.58.88-.58,1.41s.2,1.03.58,1.4c.19.19.4.33.64.43.24.1.5.15.77.15.53,0,1.03-.2,1.4-.58.38-.37.58-.87.58-1.4,0-.13-.01-.26-.04-.39-.02-.13-.06-.25-.11-.37Z"/>
+
+          <path fill="#5b748f" d="m43.54,22.09H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99Z"/>
+
+          <path fill="#5b748f" d="m3.82,23.31c-.05-.12-.11-.23-.18-.34-.07-.11-.16-.21-.25-.3-.09-.09-.19-.18-.3-.25-.11-.07-.22-.13-.34-.18s-.25-.09-.38-.12c-.64-.12-1.33.09-1.79.55-.09.09-.17.19-.25.3-.07.11-.13.22-.18.34-.05.12-.09.25-.11.37-.03.13-.04.26-.04.39,0,.27.05.52.15.76.1.24.24.46.43.65.09.09.2.17.3.25.11.07.23.13.34.18.12.05.25.09.37.11.13.03.26.04.4.04.26,0,.52-.05.76-.15.24-.1.45-.25.64-.43.19-.19.33-.41.43-.65s.15-.49.15-.76c0-.13-.01-.26-.04-.39-.02-.12-.06-.25-.11-.37Z"/>
+
+        </svg>
+
+      </span>
+
+      <span class="toolbar-item__label">Panel</span>
+
+    </button>
+
+    <button id="tourGestorButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--gestor" (click)="toggleSavedBudgetsPanel()" type="button" aria-label="Gestor de presupuestos" title="Gestor de presupuestos">
+
+      <span class="toolbar-item__icon" aria-hidden="true">
+
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 57.25 44.7">
+
+          <path fill="#5b748f" d="m56.96,20.05c-.34-.54-.93-.83-1.56-.83h-7.74v-9.16c0-1.02-.83-1.85-1.85-1.85h-18.13L20.72.6c-.35-.38-.84-.6-1.35-.6H6.02c-.68,0-1.31.39-1.63,1L.19,9.23c-.17.32-.22.68-.18,1.03v32.48c-.03.36.04.74.24,1.09.34.54.93.88,1.56.88h43.99c.73,0,1.41-.44,1.7-1.12l1.12-2.58h-3.99v.05H4.84l9.55-18.17h38.24l-6.38,14.47h3.99l6.87-15.59c.24-.54.2-1.22-.15-1.71ZM7.13,3.65h11.43l4.16,4.56H4.81l2.33-4.56Zm6.18,15.57c-.68,0-1.31.34-1.66.97l-7.99,15.23V11.89h23.21s.07-.01.1-.01h17.02v7.36H13.31Z"/>
+
+        </svg>
+
+      </span>
+
+      <span class="toolbar-item__label">Gestor</span>
+
+    </button>
+
+    <button class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--calculadora" type="button" aria-label="Calculadora" [routerLink]="['/calculadora']">
+
+      <span class="toolbar-item__icon" aria-hidden="true">
+
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51.84 47.66">
+
+          <path fill="#5b748f" d="m51.83,33.62v-6.52s0-.1,0-.15v-1.13c0-.78-.44-1.46-1.17-1.7l-10.87-4.36V6.62c0-.75-.46-1.42-1.15-1.7L26.6.13c-.44-.17-.91-.17-1.35,0l-12.04,4.8c-.69.28-1.15.95-1.15,1.7v13.15L1.15,24.11C.46,24.39,0,25.06,0,25.81v1.22s0,.02,0,.03v13.34c0,.72.42,1.37,1.08,1.66l12.05,5.44c.24.11.49.16.75.16s.51-.05.75-.16l11.31-5.11,11.28,5.12c.24.1.49.15.73.15.29,0,.54-.05.78-.15l12.03-5.46c.68-.29,1.07-.93,1.07-1.66v-2.78l-3.65,1.61-10.23,4.58-10.21-4.57v-9.51l9.54,3.87c.22.09.45.13.68.13s.47-.05.68-.13l9.53-3.86v5.5l3.65-1.61ZM25.22,14.54c.23.09.47.14.7.14s.48-.05.7-.14l9.52-3.97v9.19l-10.21,4.09-10.23-4.07v-9.21l9.51,3.97Zm-11.57,8.54l8.82,3.37-8.59,3.48-8.65-3.5,8.42-3.35ZM25.92,3.79l8.68,3.46-8.68,3.62-8.68-3.62,8.68-3.46Zm-12.04,40.03l-10.22-4.61v-9.49l9.54,3.87c.22.09.45.13.69.13s.47-.05.69-.13l9.51-3.86v9.49l-10.19,4.6Zm24.09-13.9l-8.6-3.48,8.79-3.36,8.45,3.34-8.64,3.5Z"/>
+
+        </svg>
+
+      </span>
+
+      <span class="toolbar-item__label">Calculadora</span>
+
+    </button>
+
+    <button class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--menu" type="button" (click)="toggleMenuPanel()" aria-label="Abrir menu">
+
+      <span class="toolbar-item__icon" aria-hidden="true">
+
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48.61 42.53">
+
+          <path fill="#5b748f" d="m41.27,0H7.34C3.29,0,0,3.29,0,7.34v27.85c0,4.05,3.29,7.34,7.34,7.34h33.93v-3H7.34c-2.39,0-4.34-1.95-4.34-4.34V7.34c0-2.39,1.95-4.34,4.34-4.34h33.93c2.39,0,4.34,1.95,4.34,4.34v27.85h3V7.34c0-4.05-3.29-7.34-7.34-7.34Z"/>
+
+          <path fill="#5b748f" d="m11.2,8.15c-1.76,0-3.18,1.43-3.18,3.18v6.63c0,.83.67,1.5,1.5,1.5s1.5-.67,1.5-1.5v-6.63c0-.1.08-.18.18-.18h7.45c.83,0,1.5-.67,1.5-1.5s-.67-1.5-1.5-1.5h-7.45Z"/>
+
+        </svg>
+
+      </span>
+
+      <span class="toolbar-item__label">Menu</span>
+
+    </button>
+
+  </div>
+
+</div>
 
 </div>
 
@@ -2092,6 +2268,12 @@
             <div class="task-modal-header__main">
 
               <h5 class="modal-title" id="exampleModalLabel1">Agregar Tarea</h5>
+
+              <small class="task-modal-header__hint">
+
+                Puedes editar el texto y el precio de la tarea antes de cargarla.
+
+              </small>
 
               <div class="task-inline-notice task-inline-notice--modal" *ngIf="tareaPersonalizadaNotice" aria-live="polite">
 
@@ -2823,6 +3005,14 @@
 
       </div>
 
+      <p class="empresa-list__hint">Toca un tarjeta para seleccionarla</p>
+
+      <div class="empresa-verif-invite">
+        <img [src]="'assets/badges/verificacion.webp' | assetUrl" alt="" class="empresa-verif-invite__badge">
+        <p>Verifica tu empresa para obtener más confianza de tus clientes</p>
+        <button type="button" (click)="abrirBeneficiosVerificacion()">Conocer más <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      </div>
+
       <div class="modal-body">
 
         <div class="container-fluid">
@@ -2907,13 +3097,18 @@
                   <div class="d-flex justify-content-between align-items-center mt-3 cliente-card__actions">
 
                     <!-- Sin verificacion o CANCELLED expandido: botón Verificar -->
-                    <button type="button"
-                      class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__verif-btn"
-                      *ngIf="empresa.id !== undefined && (!empresa.verificacion?.status || cancelledVerifExpanded.has(empresa.id))"
-                      (click)="abrirVerificacion(empresa, $event)">
-                      <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
-                      <span class="ms-1">Verificar</span>
-                    </button>
+                    <div class="empresa-verif-action-wrap"
+                      *ngIf="empresa.id !== undefined && (!empresa.verificacion?.status || cancelledVerifExpanded.has(empresa.id))">
+                      <div class="empresa-verif-tip" *ngIf="mostrarTipVerificacion && esPrimeraEmpresaVerificable(empresa)" role="status">
+                        Puedes verificar tu empresa en pocos pasos desde este botón
+                      </div>
+                      <button type="button"
+                        class="btn btn-xs px-3 py-1 cliente-card__action cliente-card__verif-btn"
+                        (click)="abrirVerificacion(empresa, $event)">
+                        <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                        <span class="ms-1">Verificar</span>
+                      </button>
+                    </div>
 
                     <!-- PENDING_WHATSAPP -->
                     <div *ngIf="empresa.verificacion?.status === 'PENDING_WHATSAPP'" class="d-flex align-items-center gap-1 flex-wrap">
@@ -3142,116 +3337,64 @@
 
 </div>
 
-<div class="floating-toolbar-container">
+<div class="modal fade" id="verifBenefitsModal" tabindex="-1" aria-labelledby="verifBenefitsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content verif-benefits">
+      <div class="verif-benefits__header">
+        <span class="verif-benefits__eyebrow"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verificación Metro</span>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
 
-  <div id="demoTourToolbar" class="floating-toolbar">
+      <div class="verif-benefits__hero">
+        <div class="verif-benefits__hero-copy">
+          <h2 id="verifBenefitsTitle">Haz que tu empresa inspire confianza</h2>
+          <p>Una insignia oficial y un perfil online para mostrar tu trabajo a nuevos clientes.</p>
+          <a class="verif-benefits__example" href="https://metroapp.site/empresa/quinta-empresa-24" target="_blank" rel="noopener noreferrer" role="button">
+            <i class="bi bi-eye" aria-hidden="true"></i> Ver un ejemplo
+          </a>
+        </div>
+        <div class="verif-benefits__badge-wrap">
+          <img [src]="'assets/badges/verificacion.webp' | assetUrl" alt="Insignia Metro Empresa Verificada" class="verif-benefits__badge">
+        </div>
+      </div>
 
-    <button id="demoTourBudgetOpenButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--presupuesto" (click)="verPresupuesto()" type="button" aria-label="Ver presupuesto" title="Ver presupuesto">
+      <div class="verif-benefits__carousel" aria-live="polite">
+        <div class="verif-benefits__slide" *ngIf="verifBenefitsSlide === 0">
+          <div class="verif-benefits__visual verif-benefits__visual--profile">
+            <img class="verif-benefits__art" [src]="'assets/verificacion-beneficios/perfil-online.webp' | assetUrl" alt="Perfil online de empresa constructora con insignia de verificación">
+          </div>
+          <div class="verif-benefits__slide-copy"><span>01 / 04 · Perfil online</span><h3>Tu empresa, con perfil propio</h3><p>Verifica tu empresa para obtener un perfil online que puedes compartir con tus clientes.</p></div>
+        </div>
+        <div class="verif-benefits__slide" *ngIf="verifBenefitsSlide === 1">
+          <div class="verif-benefits__visual verif-benefits__visual--social">
+            <img class="verif-benefits__art" [src]="'assets/verificacion-beneficios/compartir-redes.webp' | assetUrl" alt="Perfil de empresa verificada compartido en redes sociales">
+          </div>
+          <div class="verif-benefits__slide-copy"><span>02 / 04 · Redes sociales</span><h3>Comparte tu perfil</h3><p>Puedes compartir el enlace de tu perfil verificado en tus redes y conversaciones con clientes.</p></div>
+        </div>
+        <div class="verif-benefits__slide" *ngIf="verifBenefitsSlide === 2">
+          <div class="verif-benefits__visual verif-benefits__visual--budget">
+            <img class="verif-benefits__art" [src]="'assets/verificacion-beneficios/insignia-presupuesto.webp' | assetUrl" alt="Presupuesto de obra con insignia de empresa verificada">
+          </div>
+          <div class="verif-benefits__slide-copy"><span>03 / 04 · Presupuestos</span><h3>La insignia acompaña tus presupuestos</h3><p>Cuando la verificación está activa, tus presupuestos pueden mostrar la insignia de Empresa Verificada.</p></div>
+        </div>
+        <div class="verif-benefits__slide" *ngIf="verifBenefitsSlide === 3">
+          <div class="verif-benefits__visual verif-benefits__visual--link">
+            <img class="verif-benefits__art" [src]="'assets/verificacion-beneficios/enlace-presupuesto.webp' | assetUrl" alt="Enlace de un presupuesto hacia el perfil público verificado">
+          </div>
+          <div class="verif-benefits__slide-copy"><span>04 / 04 · Enlace público</span><h3>Un enlace directo en cada presupuesto</h3><p>Puedes agregar el enlace de tu perfil público a tus presupuestos para que tus clientes conozcan tu empresa.</p></div>
+        </div>
+      </div>
 
-      <span class="toolbar-item__icon" aria-hidden="true">
-
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41.88 47.94">
-
-          <defs>
-            <linearGradient id="presupuesto-icon-gradient" x1="0" y1="1" x2="0.82" y2="0">
-              <stop offset="0" stop-color="#123b78"/>
-              <stop offset="0.58" stop-color="#2563c7"/>
-              <stop offset="1" stop-color="#73b5ff"/>
-            </linearGradient>
-          </defs>
-
-          <path fill="url(#presupuesto-icon-gradient)" d="m37.1.07L3.32,6.25c-1.93.35-3.32,2.03-3.32,3.99v33.64c0,2.53,2.29,4.45,4.78,3.99l33.78-6.19c1.92-.35,3.32-2.03,3.32-3.98V4.05c0-2.53-2.29-4.44-4.78-3.98ZM12.05,11.89l-5.17,1.11s-.05.03-.06.03c0,0-.03.08-.03.26v6.24c0,.83-.67,1.5-1.5,1.5s-1.5-.67-1.5-1.5v-6.24c0-1.56.85-2.75,2.27-3.18.04-.01.08-.02.12-.03l5.24-1.12c.81-.17,1.61.34,1.78,1.15.17.81-.34,1.61-1.15,1.78Z"/>
-
-        </svg>
-
-      </span>
-
-      <span class="toolbar-item__label">Presupuesto</span>
-
-    </button>
-
-    <button id="demoTourPanelOpenButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--tareas"
-      [class.toolbar-item--has-tasks]="tareasAgregadas.length > 0"
-      (click)="toggleTareasPanel()"
-      type="button"
-      aria-label="Abrir tareas agregadas">
-
-      <span class="toolbar-item__icon" aria-hidden="true">
-
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45.53 26.06">
-
-          <path fill="#5b748f" d="m12.67,3.97h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99Z"/>
-
-          <path fill="#5b748f" d="m.58.58c-.37.37-.58.88-.58,1.41s.21,1.02.58,1.4c.09.09.2.18.3.25.11.07.23.13.35.18.11.05.24.09.37.11.12.03.25.04.39.04.13,0,.26,0,.39-.04.12-.02.25-.06.37-.11.11-.05.23-.11.34-.18.1-.07.21-.16.3-.25.09-.09.18-.2.25-.3.07-.11.13-.23.18-.34.05-.12.09-.25.11-.37.03-.13.04-.26.04-.39,0-.53-.21-1.04-.58-1.41C2.65-.16,1.32-.16.58.58Z"/>
-
-          <path fill="#5b748f" d="m43.54,11.04H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99Z"/>
-
-          <path fill="#5b748f" d="m3.82,12.27c-.05-.12-.11-.24-.18-.35-.07-.1-.16-.21-.25-.3-.74-.74-2.07-.74-2.81,0-.37.37-.58.88-.58,1.41s.2,1.03.58,1.4c.19.19.4.33.64.43.24.1.5.15.77.15.53,0,1.03-.2,1.4-.58.38-.37.58-.87.58-1.4,0-.13-.01-.26-.04-.39-.02-.13-.06-.25-.11-.37Z"/>
-
-          <path fill="#5b748f" d="m43.54,22.09H12.67c-1.1,0-1.99.89-1.99,1.99s.89,1.99,1.99,1.99h30.87c1.1,0,1.99-.89,1.99-1.99s-.89-1.99-1.99-1.99Z"/>
-
-          <path fill="#5b748f" d="m3.82,23.31c-.05-.12-.11-.23-.18-.34-.07-.11-.16-.21-.25-.3-.09-.09-.19-.18-.3-.25-.11-.07-.22-.13-.34-.18s-.25-.09-.38-.12c-.64-.12-1.33.09-1.79.55-.09.09-.17.19-.25.3-.07.11-.13.22-.18.34-.05.12-.09.25-.11.37-.03.13-.04.26-.04.39,0,.27.05.52.15.76.1.24.24.46.43.65.09.09.2.17.3.25.11.07.23.13.34.18.12.05.25.09.37.11.13.03.26.04.4.04.26,0,.52-.05.76-.15.24-.1.45-.25.64-.43.19-.19.33-.41.43-.65s.15-.49.15-.76c0-.13-.01-.26-.04-.39-.02-.12-.06-.25-.11-.37Z"/>
-
-        </svg>
-
-      </span>
-
-      <span class="toolbar-item__label">Panel</span>
-
-    </button>
-
-    <button id="tourGestorButton" class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--gestor" (click)="toggleSavedBudgetsPanel()" type="button" aria-label="Gestor de presupuestos" title="Gestor de presupuestos">
-
-      <span class="toolbar-item__icon" aria-hidden="true">
-
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 57.25 44.7">
-
-          <path fill="#5b748f" d="m56.96,20.05c-.34-.54-.93-.83-1.56-.83h-7.74v-9.16c0-1.02-.83-1.85-1.85-1.85h-18.13L20.72.6c-.35-.38-.84-.6-1.35-.6H6.02c-.68,0-1.31.39-1.63,1L.19,9.23c-.17.32-.22.68-.18,1.03v32.48c-.03.36.04.74.24,1.09.34.54.93.88,1.56.88h43.99c.73,0,1.41-.44,1.7-1.12l1.12-2.58h-3.99v.05H4.84l9.55-18.17h38.24l-6.38,14.47h3.99l6.87-15.59c.24-.54.2-1.22-.15-1.71ZM7.13,3.65h11.43l4.16,4.56H4.81l2.33-4.56Zm6.18,15.57c-.68,0-1.31.34-1.66.97l-7.99,15.23V11.89h23.21s.07-.01.1-.01h17.02v7.36H13.31Z"/>
-
-        </svg>
-
-      </span>
-
-      <span class="toolbar-item__label">Gestor</span>
-
-    </button>
-
-    <button class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--calculadora" type="button" aria-label="Calculadora" [routerLink]="['/calculadora']">
-
-      <span class="toolbar-item__icon" aria-hidden="true">
-
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51.84 47.66">
-
-          <path fill="#5b748f" d="m51.83,33.62v-6.52s0-.1,0-.15v-1.13c0-.78-.44-1.46-1.17-1.7l-10.87-4.36V6.62c0-.75-.46-1.42-1.15-1.7L26.6.13c-.44-.17-.91-.17-1.35,0l-12.04,4.8c-.69.28-1.15.95-1.15,1.7v13.15L1.15,24.11C.46,24.39,0,25.06,0,25.81v1.22s0,.02,0,.03v13.34c0,.72.42,1.37,1.08,1.66l12.05,5.44c.24.11.49.16.75.16s.51-.05.75-.16l11.31-5.11,11.28,5.12c.24.1.49.15.73.15.29,0,.54-.05.78-.15l12.03-5.46c.68-.29,1.07-.93,1.07-1.66v-2.78l-3.65,1.61-10.23,4.58-10.21-4.57v-9.51l9.54,3.87c.22.09.45.13.68.13s.47-.05.68-.13l9.53-3.86v5.5l3.65-1.61ZM25.22,14.54c.23.09.47.14.7.14s.48-.05.7-.14l9.52-3.97v9.19l-10.21,4.09-10.23-4.07v-9.21l9.51,3.97Zm-11.57,8.54l8.82,3.37-8.59,3.48-8.65-3.5,8.42-3.35ZM25.92,3.79l8.68,3.46-8.68,3.62-8.68-3.62,8.68-3.46Zm-12.04,40.03l-10.22-4.61v-9.49l9.54,3.87c.22.09.45.13.69.13s.47-.05.69-.13l9.51-3.86v9.49l-10.19,4.6Zm24.09-13.9l-8.6-3.48,8.79-3.36,8.45,3.34-8.64,3.5Z"/>
-
-        </svg>
-
-      </span>
-
-      <span class="toolbar-item__label">Calculadora</span>
-
-    </button>
-
-    <button class="toolbar-item toolbar-item--icon toolbar-item--ghost toolbar-item--menu" type="button" (click)="toggleMenuPanel()" aria-label="Abrir menu">
-
-      <span class="toolbar-item__icon" aria-hidden="true">
-
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48.61 42.53">
-
-          <path fill="#5b748f" d="m41.27,0H7.34C3.29,0,0,3.29,0,7.34v27.85c0,4.05,3.29,7.34,7.34,7.34h33.93v-3H7.34c-2.39,0-4.34-1.95-4.34-4.34V7.34c0-2.39,1.95-4.34,4.34-4.34h33.93c2.39,0,4.34,1.95,4.34,4.34v27.85h3V7.34c0-4.05-3.29-7.34-7.34-7.34Z"/>
-
-          <path fill="#5b748f" d="m11.2,8.15c-1.76,0-3.18,1.43-3.18,3.18v6.63c0,.83.67,1.5,1.5,1.5s1.5-.67,1.5-1.5v-6.63c0-.1.08-.18.18-.18h7.45c.83,0,1.5-.67,1.5-1.5s-.67-1.5-1.5-1.5h-7.45Z"/>
-
-        </svg>
-
-      </span>
-
-      <span class="toolbar-item__label">Menu</span>
-
-    </button>
-
+      <div class="verif-benefits__footer">
+        <button type="button" class="verif-benefits__nav" (click)="moverBeneficiosVerificacion(-1)" [disabled]="verifBenefitsSlide === 0" aria-label="Beneficio anterior"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+        <div class="verif-benefits__dots" aria-label="Elegir beneficio">
+          <button *ngFor="let step of [0, 1, 2, 3]" type="button" [class.is-active]="verifBenefitsSlide === step" [attr.aria-label]="'Ver beneficio ' + (step + 1)" [attr.aria-current]="verifBenefitsSlide === step ? 'step' : null" (click)="verifBenefitsSlide = step"></button>
+        </div>
+        <button type="button" class="verif-benefits__nav" (click)="moverBeneficiosVerificacion(1)" [disabled]="verifBenefitsSlide === 3" aria-label="Siguiente beneficio"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      </div>
+      <button type="button" class="verif-benefits__cta" (click)="elegirEmpresaParaVerificar()">Elegir empresa para verificar <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+    </div>
   </div>
-
 </div>
 
 <div class="modal fade" id="confirmLogoutModal" tabindex="-1" aria-labelledby="confirmLogoutLabel" aria-hidden="true">
@@ -3295,6 +3438,13 @@
   <div class="panel-header">
 
     <h6 class="mb-0">Gestor de presupuestos</h6>
+
+    <span
+      *ngIf="presupuestosGuardadosComponent && !presupuestosGuardadosComponent.esModoDemo"
+      class="panel-header__capacity"
+    >
+      {{ presupuestosGuardadosComponent.totalGuardados }}/{{ presupuestosGuardadosComponent.maxItems }} disponibles
+    </span>
 
     <button type="button" class="btn-close" (click)="closeSavedBudgetsPanel()" aria-label="Cerrar"></button>
 
@@ -3413,11 +3563,27 @@
 
   <div class="modal-dialog modal-dialog-centered modal-lg">
 
-    <div class="modal-content dash-modal">
+    <div class="modal-content dash-modal weather-modal">
 
       <div class="modal-header">
 
-        <h5 class="modal-title" id="weatherModalLabel">Próximos 5 días</h5>
+        <div class="weather-modal__heading">
+
+          <span class="weather-modal__icon" aria-hidden="true">
+
+            <i class="bi bi-cloud-sun-fill"></i>
+
+          </span>
+
+          <div>
+
+            <h5 class="modal-title" id="weatherModalLabel">Próximos 5 días</h5>
+
+            <small class="weather-modal__subtitle">Pronóstico extendido</small>
+
+          </div>
+
+        </div>
 
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 
@@ -3433,15 +3599,29 @@
 
               <div class="forecast-card p-3 h-100">
 
-                <div class="fw-bold">{{ day.date | date:'EEEE d MMM' }}</div>
+                <div class="forecast-card__top">
 
-                <div class="text-muted small">{{ weatherDescription(day.code) }}</div>
+                  <span class="forecast-card__icon" aria-hidden="true">
+
+                    <i class="bi" [ngClass]="weatherIcon(day.code)"></i>
+
+                  </span>
+
+                  <div>
+
+                    <div class="forecast-card__day">{{ formatForecastDate(day.date) }}</div>
+
+                    <div class="forecast-card__description">{{ weatherDescription(day.code) }}</div>
+
+                  </div>
+
+                </div>
 
                 <div class="d-flex justify-content-between align-items-center mt-3">
 
-                  <span class="text-primary fw-bold">Máx: {{ day.max | number:'1.0-0' }}°C</span>
+                  <span class="forecast-card__max">Máx: {{ day.max | number:'1.0-0' }}°C</span>
 
-                  <span class="text-secondary">Mín: {{ day.min | number:'1.0-0' }}°C</span>
+                  <span class="forecast-card__min">Mín: {{ day.min | number:'1.0-0' }}°C</span>
 
                 </div>
 
@@ -3523,21 +3703,35 @@
 
       <div class="modal-dialog modal-dialog-centered">
 
-        <div class="modal-content modal-zona">
+        <div class="modal-content modal-zona provincia-modal__content">
 
-          <div class="modal-header">
+          <div class="modal-header provincia-modal__header">
 
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            <div class="provincia-modal__heading">
+
+              <span class="provincia-modal__icon" aria-hidden="true">
+                <i class="bi bi-geo-alt-fill"></i>
+              </span>
+
+              <div>
+                <h5 id="modalZonaLabel" class="provincia-modal__title">Seleccioná tu provincia</h5>
+                <p class="provincia-modal__subtitle">Aplicá el índice correspondiente a tus valores de mano de obra.</p>
+              </div>
+
+            </div>
+
+            <button type="button" class="btn-close provincia-modal__close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 
           </div>
 
-          <div class="modal-body">
+          <div class="modal-body provincia-modal__body">
 
             <h6 id="zonaBloqueadaMensaje" class="text-danger mt-2" *ngIf="trialMode">
               Modo demo: podés consultar las provincias, pero la selección requiere un código de acceso.
             </h6>
 
             <p class="provincia-modal__hint">
+              <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
               Elegí tu provincia para aplicar el índice sugerido a los valores de mano de obra.
             </p>
 
@@ -3801,50 +3995,30 @@
 
         </div>
 
+        <section class="metro-help-search" aria-labelledby="metro-help-search-title">
+
+          <div class="metro-help-search__header">
+            <span class="metro-help-search__icon" aria-hidden="true"><i class="fas fa-search"></i></span>
+            <div>
+              <strong id="metro-help-search-title">Buscar tareas</strong>
+              <small>Usá palabras, fragmentos o el filtro de rubro y categoría.</small>
+            </div>
+          </div>
+
+          <div class="metro-help-search__steps">
+            <p><i class="fas fa-search" aria-hidden="true"></i> Podés buscar por palabras sueltas, por ejemplo: <em>colocacion puerta</em>.</p>
+            <p><i class="fas fa-font" aria-hidden="true"></i> La búsqueda funciona aunque escribas con o sin acentos.</p>
+            <p><i class="fas fa-puzzle-piece" aria-hidden="true"></i> También acepta fragmentos, como <em>coloc puert</em>.</p>
+            <p><i class="fas fa-lightbulb" aria-hidden="true"></i> Si no aparece, probá con una palabra más general, como <em>caldera</em> o <em>tablero</em>.</p>
+            <p><i class="fas fa-plus-circle" aria-hidden="true"></i> Si no encontrás una tarea, usá <em>TAREA GENERICA</em> y completá la descripción y el precio.</p>
+          </div>
+
+        </section>
+
         <div class="metro-help-demo-note" *ngIf="trialMode">
           <i class="bi bi-info-circle" aria-hidden="true"></i>
           <span>Estás en modo demo: los importes y datos visibles son valores de prueba.</span>
         </div>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-<div class="modal fade" id="buscadorInfoModal" tabindex="-1" role="dialog" aria-labelledby="buscadorInfoModalLabel" aria-hidden="true">
-
-  <div class="modal-dialog modal-dialog-centered" role="document">
-
-    <div class="modal-content" style="border-radius: 14px; border: 1px solid rgba(64,158,255,.2);">
-
-      <div class="modal-header" style="background: linear-gradient(to right top, #f0f4fa, #e9f0fc, #cbdefa, #98c0f8, #67a5f6);">
-
-        <h5 class="modal-title" id="buscadorInfoModalLabel">Cómo usar el buscador</h5>
-
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-
-      </div>
-
-      <div class="modal-body" style="background-image: linear-gradient(to top, #ffffff, #fafafd, #f4f6fc, #edf3fb, #e5eff9); font-size: 12px;">
-
-        <p class="mb-2"><i class="fas fa-search mr-2 text-primary"></i> Podés buscar por palabras sueltas (ej: <em>colocacion puerta</em>).</p>
-
-        <p class="mb-2"><i class="fas fa-font mr-2 text-primary"></i> Ya funciona aunque escribas con acentos (ej: <em>medición</em> encuentra <em>medicion</em>).</p>
-
-        <p class="mb-2"><i class="fas fa-puzzle-piece mr-2 text-primary"></i> Podés buscar por fragmentos de palabras (ej: <em>coloc puert</em> para <em>colocación de puerta</em>).</p>
-
-        <p class="mb-2"><i class="fas fa-lightbulb mr-2 text-primary"></i> Probá con una palabra más general si no aparece exacto (ej: <em>caldera</em>, <em>zócalo</em>, <em>tablero</em>).</p>
-
-        <p class="mb-0"><i class="fas fa-plus-circle mr-2 text-primary"></i> Si no encontrás una tarea, usá <em>TAREA GENERICA</em> y completá descripción y precio.</p>
-
-      </div>
-
-      <div class="modal-footer">
-
-        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Entendido</button>
 
       </div>
 
@@ -3885,7 +4059,26 @@
 
           </div>
 
-          <div class="ajustes-lista__access-code">{{ userCode || 'No disponible' }}</div>
+          <div class="ajustes-lista__access-code-row">
+
+            <div class="ajustes-lista__access-code">{{ userCode || 'No disponible' }}</div>
+
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm ajustes-lista__copy-code"
+              (click)="copiarCodigoAcceso()"
+              [disabled]="!userCode"
+              title="Copiar código de acceso"
+              aria-label="Copiar código de acceso">
+              <i class="fas fa-copy" aria-hidden="true"></i>
+              Copiar
+            </button>
+
+          </div>
+
+          <div class="timer-info ajustes-lista__timer" role="status" aria-live="polite">
+            {{ remainingTime }}
+          </div>
 
         </div>
 
@@ -3968,10 +4161,6 @@
           <i class="fas fa-undo-alt" aria-hidden="true" style="margin-right: 6px;"></i>Reestablecer valor original de lista
 
         </button>
-
-        <div class="timer-info ajustes-lista__timer" role="status" aria-live="polite">
-          {{ remainingTime }}
-        </div>
 
       </div>
 

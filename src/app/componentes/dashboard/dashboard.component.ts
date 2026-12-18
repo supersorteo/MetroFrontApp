@@ -621,8 +621,62 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private verifModalSubs: { unsubscribe(): void }[] = [];
 
+  verifBenefitsSlide = 0;
+  mostrarTipVerificacion = false;
+
+  abrirBeneficiosVerificacion(): void {
+    const lista = document.getElementById('listaEmpresasModal');
+    const beneficios = document.getElementById('verifBenefitsModal');
+    if (!beneficios) return;
+
+    this.verifBenefitsSlide = 0;
+    beneficios.addEventListener('hidden.bs.modal', () => {
+      if (lista && !lista.classList.contains('show')) {
+        (bootstrap.Modal.getInstance(lista) || new bootstrap.Modal(lista)).show();
+      }
+    }, { once: true });
+
+    const mostrar = () => (bootstrap.Modal.getInstance(beneficios) || new bootstrap.Modal(beneficios)).show();
+    if (lista?.classList.contains('show')) {
+      lista.addEventListener('hidden.bs.modal', mostrar, { once: true });
+      bootstrap.Modal.getInstance(lista)?.hide();
+    } else {
+      mostrar();
+    }
+  }
+
+  moverBeneficiosVerificacion(direccion: number): void {
+    this.verifBenefitsSlide = Math.max(0, Math.min(3, this.verifBenefitsSlide + direccion));
+  }
+
+  elegirEmpresaParaVerificar(): void {
+    const lista = document.getElementById('listaEmpresasModal');
+    const beneficios = document.getElementById('verifBenefitsModal');
+    if (!lista || !beneficios) return;
+
+    const primeraVerificable = this.paginatedEmpresas.some(empresa =>
+      empresa.id !== undefined && (!empresa.verificacion?.status || this.cancelledVerifExpanded.has(empresa.id))
+    );
+    this.mostrarTipVerificacion = primeraVerificable;
+    if (primeraVerificable) {
+      lista.addEventListener('shown.bs.modal', () => {
+        this.mostrarTipVerificacion = true;
+      }, { once: true });
+    }
+
+    (bootstrap.Modal.getInstance(beneficios) || new bootstrap.Modal(beneficios)).hide();
+  }
+
+  esPrimeraEmpresaVerificable(empresaActual: Empresa): boolean {
+    const primera = this.paginatedEmpresas.find(empresa =>
+      empresa.id !== undefined && (!empresa.verificacion?.status || this.cancelledVerifExpanded.has(empresa.id))
+    );
+    return primera?.id === empresaActual.id;
+  }
+
   abrirVerificacion(empresa: Empresa, event: Event): void {
     event.stopPropagation();
+    this.mostrarTipVerificacion = false;
     if (!this.verificacionModal) return;
     this.verificacionModal.empresa = {
       id: empresa.id!,
@@ -863,6 +917,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   tareas: Tarea[] = [];
   tareasFiltradas: Tarea[] = [];
+  busquedaTareas = '';
+  filtroTarea = '';
+  filtroTareasDropdownOpen = false;
+  rubrosTareas: string[] = [];
+  categoriasTareas: string[] = [];
 
   mostrarTabla: boolean = false;
   showSavedBudgetsPanel: boolean = false;
@@ -3642,7 +3701,7 @@ ngAfterViewInit() {
 
 
   // Limpiar modal-backdrop y restaurar foco para modales
-  const modals = ['exampleModal', 'listaEmpresasModal', 'imageModal', 'clientModal', 'listaClientesModal', 'miModal', 'provinciaModal', 'qrModal', 'recentTasksModal', 'buscadorInfoModal', 'ajustesListaModal', 'faqModalAjustes'];
+  const modals = ['exampleModal', 'listaEmpresasModal', 'imageModal', 'clientModal', 'listaClientesModal', 'miModal', 'provinciaModal', 'qrModal', 'recentTasksModal', 'ajustesListaModal', 'faqModalAjustes'];
   modals.forEach(modalId => {
     const modalElement = document.getElementById(modalId);
     if (modalElement) {
@@ -3771,6 +3830,7 @@ obtenerTareas(): void {
       next: (tareas) => {
         const pais = this.userData!.pais;
         this.tareasCatalogoBase = tareas.map(t => ({ ...t }));
+        this.actualizarOpcionesFiltroTareas();
         this.aplicarFactoresCatalogo();
         this.ajustePrecioService.syncFactor(this.userCode, pais);
         this.ajustePrecioService.syncAdminFactor(pais);
@@ -3791,7 +3851,7 @@ obtenerTareas(): void {
     if (this.trialMode || this.codeExpired) {
       const demo = this.tareasCatalogoBase.map(t => ({ ...t, costo: 1234, totalCost: 1234 }));
       this.tareas = demo;
-      this.tareasFiltradas = [...demo];
+      this.aplicarFiltrosTareas();
       return;
     }
     const pais = this.userData.pais;
@@ -3803,7 +3863,7 @@ obtenerTareas(): void {
       ? this.tareasCatalogoBase.map(t => ({ ...t, costo: Math.round(t.costo * compound * 100) / 100 }))
       : this.tareasCatalogoBase.map(t => ({ ...t }));
     this.tareas = ajustadas;
-    this.tareasFiltradas = [...ajustadas];
+    this.aplicarFiltrosTareas();
   }
 
   getProvinciaIndice(provincia: string | null | undefined): number {
@@ -4504,6 +4564,21 @@ openColorSchemeModal(): void {
     }
   }
 
+  async copiarCodigoAcceso(): Promise<void> {
+    const code = this.userCode?.trim();
+    if (!code) {
+      this.appToast.warning('No hay un código de acceso disponible.');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(code);
+      this.appToast.info('Código de acceso copiado al portapapeles.');
+    } catch {
+      this.appToast.warning('No se pudo copiar el código automáticamente.');
+    }
+  }
+
   onColorPickerHexChange(value: string): void {
     const hex = this.normalizarColorHex(value, '');
     if (!hex) {
@@ -4710,16 +4785,41 @@ private loadColorScheme(): ColorScheme {
       .trim();
   }
 
-  buscar(event: Event): void {
-    const valor = (event.target as HTMLInputElement).value;
-    const fragmentos = this.normalizarTextoBusqueda(valor).split(/\s+/).filter(Boolean);
+  private actualizarOpcionesFiltroTareas(): void {
+    const fuente = this.tareasCatalogoBase.length > 0 ? this.tareasCatalogoBase : this.tareas;
+    const unicos = (valores: Array<string | null | undefined>): string[] => [
+      ...new Set(
+        valores
+          .map(valor => String(valor ?? '').trim())
+          .filter(Boolean)
+      )
+    ].sort((a, b) => a.localeCompare(b, 'es'));
 
-    if (fragmentos.length === 0) {
-      this.tareasFiltradas = [...this.tareas];
-      return;
+    this.rubrosTareas = unicos(fuente.map(tarea => tarea.rubro));
+    this.categoriasTareas = unicos(fuente.map(tarea => tarea.categoria));
+
+    const filtrosDisponibles = new Set([
+      ...this.rubrosTareas.map(rubro => `rubro|${rubro}`),
+      ...this.categoriasTareas.map(categoria => `categoria|${categoria}`)
+    ]);
+
+    if (this.filtroTarea && !filtrosDisponibles.has(this.filtroTarea)) {
+      this.filtroTarea = '';
     }
+  }
+
+  private aplicarFiltrosTareas(): void {
+    const fragmentos = this.normalizarTextoBusqueda(this.busquedaTareas).split(/\s+/).filter(Boolean);
+    const [tipoFiltro, ...valorFiltroPartes] = this.filtroTarea.split('|');
+    const valorFiltro = this.normalizarTextoBusqueda(valorFiltroPartes.join('|'));
 
     this.tareasFiltradas = this.tareas.filter(tarea => {
+      const valorClasificacion = tipoFiltro === 'rubro' ? tarea.rubro : tarea.categoria;
+      const coincideFiltro = !valorFiltro || this.normalizarTextoBusqueda(valorClasificacion) === valorFiltro;
+      if (!coincideFiltro) return false;
+
+      if (fragmentos.length === 0) return true;
+
       const textoBuscable = this.normalizarTextoBusqueda([
         tarea.tarea,
         tarea.descripcion,
@@ -4734,6 +4834,35 @@ private loadColorScheme(): ColorScheme {
 
       return fragmentos.every(fragmento => textoBuscable.includes(fragmento));
     });
+  }
+
+  get filtroTareaLabel(): string {
+    if (!this.filtroTarea) return 'Filtrar: todos';
+    const [, ...valorPartes] = this.filtroTarea.split('|');
+    return valorPartes.join('|') || 'Filtrar: todos';
+  }
+
+  toggleFiltroTareasDropdown(): void {
+    this.filtroTareasDropdownOpen = !this.filtroTareasDropdownOpen;
+  }
+
+  seleccionarFiltroTarea(valor: string): void {
+    this.filtroTarea = valor;
+    this.filtroTareasDropdownOpen = false;
+    this.aplicarFiltrosTareas();
+  }
+
+  @HostListener('document:click', ['$event'])
+  cerrarFiltroTareasAlHacerClickFuera(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.task-filter-dropdown')) {
+      this.filtroTareasDropdownOpen = false;
+    }
+  }
+
+  buscar(event: Event): void {
+    this.busquedaTareas = (event.target as HTMLInputElement).value;
+    this.aplicarFiltrosTareas();
   }
 
 
@@ -6115,6 +6244,65 @@ fetchUserData(): void {
 
   private getLocationName(): string {
     return this.userData?.provincia || this.userData?.pais || 'Buenos Aires';
+  }
+
+  formatForecastDate(date: Date | string): string {
+    const parsedDate = date instanceof Date ? date : new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return '';
+    }
+
+    const calendarDate = new Date(Date.UTC(
+      parsedDate.getUTCFullYear(),
+      parsedDate.getUTCMonth(),
+      parsedDate.getUTCDate(),
+      12
+    ));
+    const formatted = new Intl.DateTimeFormat('es-AR', {
+      day: 'numeric',
+      month: 'short',
+      weekday: 'long',
+      timeZone: 'UTC'
+    }).format(calendarDate);
+
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1).replace(/\.$/, '');
+  }
+
+  weatherIcon(code: number): string {
+    if (code === 0) {
+      return 'bi-sun-fill';
+    }
+
+    if (code === 1 || code === 2) {
+      return 'bi-cloud-sun-fill';
+    }
+
+    if (code === 3) {
+      return 'bi-cloud-fill';
+    }
+
+    if (code === 45 || code === 48) {
+      return 'bi-cloud-fog2-fill';
+    }
+
+    if (code >= 51 && code <= 55) {
+      return 'bi-cloud-drizzle-fill';
+    }
+
+    if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) {
+      return 'bi-cloud-rain-fill';
+    }
+
+    if (code === 71 || code === 73 || code === 75) {
+      return 'bi-snow';
+    }
+
+    if (code === 95 || code === 96 || code === 99) {
+      return 'bi-cloud-lightning-rain-fill';
+    }
+
+    return 'bi-cloud-fill';
   }
 
   weatherDescription(code: number): string {
