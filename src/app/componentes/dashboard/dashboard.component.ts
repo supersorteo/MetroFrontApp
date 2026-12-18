@@ -1,6 +1,6 @@
 ﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject, ChangeDetectorRef } from '@angular/core';
 import { interval, lastValueFrom, Subject } from 'rxjs';
 import { switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -1521,7 +1521,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     private precioMaterialService: PrecioMaterialService,
     private adminService: AdminService,
     private verifService: EmpresaVerificacionService,
-    private verificacionPaymentService: VerificacionPaymentService
+    private verificacionPaymentService: VerificacionPaymentService,
+    private cdr: ChangeDetectorRef
   ) {
     // Sync empresas IDB → lista local + paginación
     effect(() => {
@@ -3814,6 +3815,7 @@ ngAfterViewInit() {
   }
 
   this.initQR();
+  this.cdr.detectChanges();
 }
 
 

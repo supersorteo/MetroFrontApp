@@ -188,6 +188,105 @@
 .stat-card--expired { .stat-card__value { color: #dc2626; } .stat-card__label { color: rgba(220,38,38,0.6); } border-color: rgba(220,38,38,0.18); }
 .stat-card--pending { .stat-card__value { color: #d97706; } .stat-card__label { color: rgba(217,119,6,0.6); } border-color: rgba(217,119,6,0.2); }
 
+/* ── Provincia stats ──────────────────────────── */
+.prov-stats-card {
+  background: rgba(255,255,255,0.6);
+  border: 1px solid rgba(37,99,200,0.15);
+  border-radius: 16px;
+  padding: 1.2rem 1.4rem;
+  margin-bottom: 1.5rem;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(37,99,200,0.07);
+}
+
+.prov-stats-card__title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #0f1c3f;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  i { color: #1d68ff; font-size: 0.95rem; }
+}
+
+.prov-stats-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prov-row {
+  display: grid;
+  grid-template-columns: 28px 1fr minmax(60px, 140px) 32px 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background 0.15s;
+
+  &:hover { background: rgba(29,104,255,0.05); }
+
+  &--top {
+    .prov-row__rank { color: #1d68ff; font-weight: 800; }
+    .prov-row__bar { background: linear-gradient(90deg, #1d68ff, #60a5fa); }
+  }
+
+  @media (max-width: 540px) {
+    grid-template-columns: 24px 1fr 36px 38px;
+    .prov-row__bar-wrap { display: none; }
+  }
+}
+
+.prov-row__rank {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(15,28,63,0.4);
+  text-align: right;
+}
+
+.prov-row__name {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #0f1c3f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prov-row__bar-wrap {
+  height: 7px;
+  background: rgba(37,99,200,0.1);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.prov-row__bar {
+  height: 100%;
+  background: rgba(37,99,200,0.35);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  min-width: 2px;
+}
+
+.prov-row__count {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f1c3f;
+  text-align: right;
+}
+
+.prov-row__pct {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(15,28,63,0.45);
+  text-align: right;
+}
+
 /* ── Section title ────────────────────────────── */
 .admin-section-title {
   font-size: 1rem;
@@ -2507,6 +2606,81 @@
 
 .chip--active.active   { background: #10b981; border-color: #10b981; }
 .chip--expired.active  { background: #ef4444; border-color: #ef4444; }
+
+.filter-group--select {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.prov-ng-select {
+  min-width: 0;
+  width: 100%;
+  font-size: 12px;
+
+  .ng-select-container {
+    border-radius: 999px !important;
+    border: 1px solid rgba(156, 163, 175, 0.4) !important;
+    background: transparent !important;
+    min-height: 28px !important;
+    height: 28px;
+    box-shadow: none !important;
+    cursor: pointer;
+  }
+
+  &.ng-select-focused .ng-select-container,
+  &.ng-select-opened .ng-select-container {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.15) !important;
+  }
+
+  .ng-value-label,
+  .ng-placeholder {
+    font-size: 12px;
+    color: inherit;
+  }
+
+  .ng-placeholder {
+    color: #9ca3af;
+  }
+
+  .ng-clear-wrapper {
+    color: #9ca3af;
+    &:hover { color: #ef4444; }
+  }
+
+  .ng-arrow-wrapper .ng-arrow {
+    border-color: #9ca3af transparent transparent;
+  }
+
+  .ng-dropdown-panel {
+    border-radius: 10px;
+    border: 1px solid rgba(37,99,200,0.15);
+    box-shadow: 0 8px 24px rgba(15,28,63,0.12);
+    overflow: hidden;
+
+    .ng-option {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      font-size: 12px;
+
+      &.ng-option-marked  { background: rgba(59,130,246,0.08); }
+      &.ng-option-selected { background: rgba(59,130,246,0.12); font-weight: 600; }
+    }
+  }
+}
+
+.ng-opt-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #3b82f6;
+  background: rgba(59,130,246,0.1);
+  border-radius: 10px;
+  padding: 1px 7px;
+  margin-left: 8px;
+}
 
 // ── Sidebar de navegación ─────────────────────────────────────────────
 .an-backdrop {

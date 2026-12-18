@@ -1,6 +1,7 @@
 ﻿import { CommonModule } from '@angular/common';
 import { Component, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 
@@ -33,7 +34,7 @@ interface AccessCode {
 @Component({
   selector: 'app-generate-code',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgSelectModule],
   templateUrl: './generate-code.component.html',
   styleUrl: './generate-code.component.scss'
 })
@@ -50,6 +51,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   sortOrder: 'desc' | 'asc' = 'desc';
   filterTipo: '' | '3 meses' | '6 meses' | '12 meses' = '';
   filterEstado: '' | 'sin-cliente' | 'reservados' = '';
+  filterProvincia = '';
+  provinciaOptions: { provincia: string; count: number }[] = [];
   codeCount3 = 1;
   codeCount6 = 1;
   codeCount12 = 1;
@@ -120,6 +123,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   activeCodes = 0;
   expiredCodes = 0;
   unregisteredCodes = 0;
+  provinciaStats: { provincia: string; count: number; pct: number }[] = [];
 
   legacyCodes: LegacyCodeDTO[] = [];
   filteredLegacyCodes: LegacyCodeDTO[] = [];
@@ -385,6 +389,10 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       result = result.filter(c => !!c.email);
     }
 
+    if (this.filterProvincia) {
+      result = result.filter(c => (c.provincia?.trim() || 'Sin provincia') === this.filterProvincia);
+    }
+
     result.sort((a, b) => {
       const dA = new Date(a.fechaRegistro ?? a.fechaVencimiento ?? 0).getTime();
       const dB = new Date(b.fechaRegistro ?? b.fechaVencimiento ?? 0).getTime();
@@ -415,6 +423,18 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       const exp = new Date(c.fechaVencimiento).getTime();
       return !isNaN(exp) && exp <= now;
     }).length;
+
+    const registrados = this.codes.filter(c => !!c.email);
+    const map = new Map<string, number>();
+    for (const c of registrados) {
+      const key = c.provincia?.trim() || 'Sin provincia';
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    const total = registrados.length || 1;
+    this.provinciaStats = [...map.entries()]
+      .map(([provincia, count]) => ({ provincia, count, pct: Math.round((count / total) * 100) }))
+      .sort((a, b) => b.count - a.count);
+    this.provinciaOptions = this.provinciaStats.map(s => ({ provincia: s.provincia, count: s.count }));
   }
 
   filterCodes(): void {
