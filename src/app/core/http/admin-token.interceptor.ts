@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../api/api.config';
 import { clearAdminSession, clearOwnerToken, getAdminToken, getOwnerToken } from '../auth/admin-session.util';
 
 export const adminTokenInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith(API_BASE_URL) || req.headers.has('Authorization')) {
+  if (!req.url.startsWith(API_BASE_URL + '/') || req.headers.has('Authorization')) {
     return next(req);
   }
 
