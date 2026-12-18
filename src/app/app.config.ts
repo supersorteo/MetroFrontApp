@@ -9,12 +9,13 @@ import { provideToastr } from 'ngx-toastr';
 import { provideServiceWorker } from '@angular/service-worker';
 import { httpResilienceInterceptor } from './core/http/http-resilience.interceptor';
 import { authHeaderInterceptor } from './core/http/auth-header.interceptor';
+import { adminTokenInterceptor } from './core/http/admin-token.interceptor';
 import { environment } from '../environments/environment';
 
 export const appConfig: ApplicationConfig = {
     providers: [
         provideRouter(routes),
-        provideHttpClient(withInterceptors([authHeaderInterceptor, httpResilienceInterceptor])),
+        provideHttpClient(withInterceptors([authHeaderInterceptor, adminTokenInterceptor, httpResilienceInterceptor])),
         provideAnimations(),
         provideToastr({
                 timeOut: 2400,

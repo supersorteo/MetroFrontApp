@@ -4,5 +4,4 @@ export const environment = {
   requestTimeoutMs: 15000,
   retryGetRequests: true,
   enableServiceWorker: true,
-  adminSseToken: '',
 };

@@ -135,6 +135,9 @@ export class AppComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   onSequenceKey(event: KeyboardEvent): void {
+    // Angular registra un solo manejador por evento de host: no declarar otro @HostListener('document:keydown')
+    if (this.handleOwnerShortcut(event)) return;
+
     const tag = (event.target as HTMLElement).tagName.toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
 
@@ -158,6 +161,14 @@ export class AppComponent implements OnInit {
       return;
     }
     this.router.navigate(['/login'], { queryParams: { admin: '1' } });
+  }
+
+  // Se evalúa event.code porque event.key varía según la distribución del teclado
+  private handleOwnerShortcut(event: KeyboardEvent): boolean {
+    if (!event.ctrlKey || !event.altKey || event.shiftKey || event.metaKey || event.code !== 'KeyO') return false;
+    event.preventDefault();
+    if (!this.router.url.startsWith('/owner')) this.router.navigate(['/owner']);
+    return true;
   }
 
   @HostListener('document:keydown.control.alt.c', ['$event'])

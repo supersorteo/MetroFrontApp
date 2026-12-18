@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
@@ -198,6 +199,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   private timer: any;
   private sessionPollInterval: any;
   private adminEventSource: EventSource | null = null;
+  private adminEventTicket: Subscription | null = null;
+  private adminEventRetry: ReturnType<typeof setTimeout> | null = null;
   private preciosBuscarTimer: any;
 
   constructor(
@@ -276,7 +279,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     document.removeEventListener('keydown', this._expiryKeyHandler);
     if (this.timer) clearInterval(this.timer);
     if (this.sessionPollInterval) clearInterval(this.sessionPollInterval);
-    this.adminEventSource?.close();
+    this.closeAdminEvents();
     if (this.preciosBuscarTimer) clearTimeout(this.preciosBuscarTimer);
     this.sectionObserver?.disconnect();
     this.restoreManifest();
@@ -301,8 +304,26 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private subscribeToAdminEvents(): void {
+    this.closeAdminEvents();
+    this.adminEventTicket = this.authService.getAdminEventSource().subscribe({
+      next: source => this.listenToAdminEvents(source),
+      error: () => this.retryAdminEvents()
+    });
+  }
+
+  private closeAdminEvents(): void {
+    this.adminEventTicket?.unsubscribe();
+    if (this.adminEventRetry) clearTimeout(this.adminEventRetry);
     this.adminEventSource?.close();
-    this.adminEventSource = this.authService.getAdminEventSource();
+    this.adminEventSource = null;
+  }
+
+  private retryAdminEvents(): void {
+    this.adminEventRetry = setTimeout(() => this.subscribeToAdminEvents(), 5000);
+  }
+
+  private listenToAdminEvents(source: EventSource): void {
+    this.adminEventSource = source;
     this.adminEventSource.addEventListener('code-registered', (event: MessageEvent) => {
       const data = JSON.parse(event.data);
       if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
@@ -334,8 +355,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
     this.adminEventSource.onerror = () => {
-      this.adminEventSource?.close();
-      setTimeout(() => this.subscribeToAdminEvents(), 5000);
+      this.closeAdminEvents();
+      this.retryAdminEvents();
     };
   }
 
@@ -651,7 +672,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   openEditAdmin(): void {
     this.editAdminNombre = this.admin.nombre;
     this.editAdminUsername = this.admin.username;
-    this.editAdminPassword = this.admin.password;
+    this.editAdminPassword = '';
     this.editAdminPasswordNew = '';
     this.editAdminError = '';
     this.showEditAdminPanel = true;
@@ -1032,16 +1053,18 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     });
     if (!confirmed) return;
 
-    const newPass = this.editAdminPasswordNew.trim() || this.editAdminPassword;
     this.adminService.updateAdmin(this.admin.id, {
       nombre: this.editAdminNombre,
       username: this.editAdminUsername,
-      password: newPass
+      password: this.editAdminPasswordNew.trim() || undefined,
+      currentPassword: this.editAdminPassword
     }).subscribe(updated => {
       if (!updated) {
-        this.editAdminError = 'Error al guardar cambios.';
+        this.editAdminError = 'No se pudo guardar. Verificá que la contraseña actual sea correcta.';
         return;
       }
+      this.editAdminPassword = '';
+      this.editAdminPasswordNew = '';
       this.admin = this.adminService.getCurrentAdmin()!;
       this.uiDialog.success({ title: 'Perfil actualizado', text: 'Los cambios del perfil fueron guardados correctamente.' });
       this.showEditAdminPanel = false;

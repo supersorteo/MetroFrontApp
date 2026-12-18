@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { API_BASE_URL } from '../core/api/api.config';
 import { countryAdminKey } from '../core/country/country.util';
+import { ADMIN_SESSION_KEY, getAdminToken } from '../core/auth/admin-session.util';
 
 export type AdminCountry = 'argentina' | 'uruguay' | 'colombia';
 
@@ -12,8 +13,8 @@ export interface Admin {
   pais: AdminCountry;
   nombre: string;
   username: string;
-  password: string;
   flag: string;
+  token?: string;
 }
 
 export interface AdminLoginResult {
@@ -47,7 +48,7 @@ export interface AdminMembershipLimits {
   precioVerif12mUsd: number | null;
 }
 
-const SESSION_KEY = 'metro_admin_session';
+const SESSION_KEY = ADMIN_SESSION_KEY;
 const RETURN_URL_KEY = 'metro_admin_return_url';
 const API_URL = `${API_BASE_URL}/admin-panel`;
 
@@ -72,6 +73,10 @@ export class AdminService {
   }
 
   isLoggedIn(): boolean {
+    if (getAdminToken() === null) {
+      localStorage.removeItem(SESSION_KEY);
+      return false;
+    }
     return this.getCurrentAdmin() !== null;
   }
 
@@ -160,13 +165,13 @@ export class AdminService {
     );
   }
 
-  updateAdmin(id: string, changes: Partial<Pick<Admin, 'nombre' | 'username' | 'password'>>): Observable<Admin | null> {
+  updateAdmin(id: string, changes: { nombre?: string; username?: string; password?: string; currentPassword?: string }): Observable<Admin | null> {
     return this.http.put<Admin>(`${API_URL}/${id}`, changes).pipe(
       tap(updated => {
         if (updated) {
           const current = this.getCurrentAdmin();
           if (current?.id === id) {
-            localStorage.setItem(SESSION_KEY, JSON.stringify(this.normalizeAdmin(updated)));
+            localStorage.setItem(SESSION_KEY, JSON.stringify(this.normalizeAdmin({ ...updated, token: current.token })));
           }
         }
       }),
