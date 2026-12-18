@@ -1,12 +1,5 @@
 <div class="saved-budgets-card">
   <div class="saved-budgets-header">
-    @if (!esModoDemo) {
-      <span class="capacity-chip">{{ totalGuardados }}/{{ maxItems }} disponibles</span>
-    }
-
-    @if (!tareasActuales.length) {
-      <small class="text-muted">Agrega tareas para poder guardar este presupuesto.</small>
-    }
     @if (isOffline) {
       <small class="text-muted">Sin conexión: los cambios se guardarán localmente y se sincronizarán luego.</small>
     }
