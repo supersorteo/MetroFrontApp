@@ -37,6 +37,7 @@ import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { PrecioMaterial, PrecioMaterialService } from '../../servicios/precio-material.service';
 import { PHONE_COUNTRIES, PhoneCountry, validatePhone } from '../../core/utils/phone-validation.util';
 import { cleanCuit, diagnoseCuit, validateCuit } from '../../core/utils/cuit-validation.util';
+import { shrinkImageDataUrl } from '../../core/utils/image.util';
 import { AssetUrlPipe } from '../../pipes/asset-url.pipe';
 import {
   MembershipCheckoutSelection,
@@ -676,6 +677,13 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   abrirVerificacion(empresa: Empresa, event: Event): void {
     event.stopPropagation();
+    if (this.trialMode) {
+      this.uiDialog.warning({
+        title: 'Solo disponible con código activo',
+        text: 'La verificación de empresas es exclusiva para usuarios registrados. Adquirí tu código.'
+      });
+      return;
+    }
     this.mostrarTipVerificacion = false;
     if (!this.verificacionModal) return;
     this.verificacionModal.empresa = {
@@ -5178,9 +5186,14 @@ calcularCostoTotal(): number {
   }
 
   const reader = new FileReader();
-  reader.onload = () => {
-    const dataUrl = String(reader.result || '');
-    localStorage.setItem('demoEmpresaLogo', dataUrl);
+  reader.onload = async () => {
+    const dataUrl = await shrinkImageDataUrl(String(reader.result || ''));
+    try {
+      localStorage.setItem('demoEmpresaLogo', dataUrl);
+    } catch {
+      this.appToast.error('No hay espacio en el navegador para guardar la imagen en modo demo.');
+      return;
+    }
     this.logoUrl = dataUrl;
 
     if (this.modalImagePreview) {
@@ -5236,9 +5249,7 @@ onImageChange(event: Event): void {
 
 
 
-    saveFormData(): void {
-    if (this.codeExpired) { this.showExpiredMessage(); return; }
- if (this.trialMode) {
+  private async guardarEmpresaDemo(): Promise<void> {
   const demoEmpresasRaw = localStorage.getItem('demoEmpresas');
   const demoEmpresas = demoEmpresasRaw ? JSON.parse(demoEmpresasRaw) : [];
 
@@ -5260,7 +5271,7 @@ onImageChange(event: Event): void {
     }
   }
 
-  const localLogo = localStorage.getItem('demoEmpresaLogo') || this.logoUrl || '';
+  const localLogo = await shrinkImageDataUrl(localStorage.getItem('demoEmpresaLogo') || this.logoUrl || '');
 
   const nuevaEmpresa: Empresa = {
     id: Date.now(),
@@ -5287,18 +5298,36 @@ onImageChange(event: Event): void {
     infoBoxOpacity: this.presupuestoInfoBoxOpacity
   };
 
+    // Reduce también los logos guardados antes, que pueden tener el almacenamiento lleno
+  for (const empresa of demoEmpresas) {
+    if (empresa.logoUrl?.startsWith('data:')) empresa.logoUrl = await shrinkImageDataUrl(empresa.logoUrl);
+  }
   demoEmpresas.push(nuevaEmpresa);
-  localStorage.setItem('demoEmpresas', JSON.stringify(demoEmpresas));
+  try {
+    localStorage.removeItem('demoEmpresaLogo');
+    localStorage.removeItem('selectedEmpresa');
+    localStorage.setItem('demoEmpresas', JSON.stringify(demoEmpresas));
+    localStorage.setItem('selectedEmpresaId', String(nuevaEmpresa.id));
+    localStorage.setItem('selectedEmpresa', JSON.stringify(nuevaEmpresa));
+    if (localLogo) localStorage.setItem('demoEmpresaLogo', localLogo);
+  } catch {
+    this.appToast.error('No hay espacio en el navegador para guardar la empresa demo. Probá con un logo más liviano.');
+    return;
+  }
   this.empresas = demoEmpresas;
   this.updatePaginatedEmpresas();
   this.selectedEmpresaId = nuevaEmpresa;
-  localStorage.setItem('selectedEmpresaId', String(nuevaEmpresa.id));
-  localStorage.setItem('selectedEmpresa', JSON.stringify(nuevaEmpresa));
 
   this.actualizarImagenEmpresa(nuevaEmpresa);
   this.closeEmpresaModal();
   this.uiDialog.success({ title: 'Empresa creada', text: 'La empresa demo fue creada correctamente.' });
   this.limpiarEmpresaForm();
+  }
+
+    saveFormData(): void {
+    if (this.codeExpired) { this.showExpiredMessage(); return; }
+ if (this.trialMode) {
+  void this.guardarEmpresaDemo();
   return;
 }
 
