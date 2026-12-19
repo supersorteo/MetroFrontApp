@@ -485,7 +485,10 @@
 }
 
 .tp-inline-panel {
+  width: 100%;
+  min-width: 0;
   padding-top: 4px;
+  box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -600,15 +603,21 @@
 }
 
 .tp-toolbar {
-  display: flex;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  grid-template-areas:
+    "search settings"
+    "actions actions";
   align-items: stretch;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 10px 14px;
   margin-bottom: 18px;
 }
 
 .inputGroup.tp-toolbar__search {
+  grid-area: search;
   flex: 1 1 0;
   width: auto;
   min-width: 0;
@@ -624,10 +633,15 @@
 }
 
 .tp-toolbar__settings {
+  grid-area: settings;
+  box-sizing: border-box;
   flex: 0 0 42px;
   width: 42px;
+  min-width: 0;
+  max-width: 42px;
+  margin: 0 !important;
+  padding: 0 !important;
   height: 42px;
-  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -636,6 +650,7 @@
 }
 
 .tp-toolbar__actions {
+  grid-area: actions;
   flex: 0 0 100%;
   width: 100%;
   display: flex;
@@ -1406,7 +1421,6 @@
 
 @media (max-width: 991px) {
   .tp-toolbar {
-    flex-direction: column;
     align-items: stretch;
   }
 
@@ -2519,8 +2533,7 @@
   min-height: 0;
   max-width: 950px;
   margin: 0 auto;
-  padding: 5px;
-  padding-bottom: 16px;
+  padding: 0;
   box-sizing: border-box;
   border-radius: 10px;
   border: 0;
@@ -2531,6 +2544,10 @@
   align-items: center;
   gap: 8px;
   overflow: hidden;
+}
+
+.dashboard-card--trial > .floating-toolbar-container--demo {
+  margin-bottom: -8px;
 }
 
 .dashboard-card > .table-card {
@@ -3140,10 +3157,6 @@ p {
 }
 
 .demo-exit-button {
-  position: fixed;
-  right: max(16px, calc(50% - 280px));
-  bottom: calc(86px + env(safe-area-inset-bottom));
-  z-index: 1200;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -3179,8 +3192,6 @@ p {
 
 @media (max-width: 576px) {
   .demo-exit-button {
-    right: 16px;
-    bottom: calc(88px + env(safe-area-inset-bottom));
     min-height: 42px;
     padding: 0 14px;
     font-size: 0.66rem;
@@ -4433,11 +4444,33 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
   pointer-events: none;
 }
 
+.demo-toolbar-actions {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.demo-toolbar-actions .premium-membership-cta,
+.demo-toolbar-actions .demo-exit-button {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  border-radius: 0;
+  justify-content: center;
+}
+
+.demo-toolbar-actions .premium-membership-cta {
+  flex: 1.7 1 0;
+}
+
+.demo-toolbar-actions .demo-exit-button {
+  flex: 1 1 0;
+}
+
 .premium-membership-cta {
-  position: fixed;
-  left: max(16px, calc(50% - 280px));
-  bottom: 86px;
-  z-index: 1031;
   display: inline-flex;
   align-items: center;
   gap: .45rem;
@@ -4465,11 +4498,17 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 
 @media (max-width: 576px) {
   .premium-membership-cta {
-    left: 16px;
-    bottom: 88px;
     min-height: 38px;
     padding: .55rem .75rem;
     font-size: .66rem;
+  }
+
+  .demo-toolbar-actions .premium-membership-cta,
+  .demo-toolbar-actions .demo-exit-button {
+    padding-right: 8px;
+    padding-left: 8px;
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
   }
 }
 
@@ -4910,6 +4949,7 @@ button.btn-outline-danger.rounded-circle[aria-label="Eliminar tarea"] {
 .saved-budgets-panel .panel-header .btn-close {
   position: relative;
   z-index: 3;
+  margin-left: auto;
   flex: 0 0 auto;
 }
 

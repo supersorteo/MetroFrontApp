@@ -16,16 +16,6 @@
 
 <app-terminos-condiciones *ngIf="!trialMode" [userCode]="userCode"></app-terminos-condiciones>
 
-<button
-  *ngIf="trialMode"
-  type="button"
-  class="demo-exit-button"
-  aria-label="Salir de modo demo y volver a la pantalla de login"
-  (click)="salirModoDemo()">
-  <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
-  <span>SALIR DE MODO DEMO</span>
-</button>
-
 <div class="archi-intro-backdrop" *ngIf="showArchiIntro" aria-hidden="true"></div>
 
 <section class="archi-intro" *ngIf="showArchiIntro" role="dialog" aria-modal="true" aria-labelledby="archi-intro-title">
@@ -912,15 +902,6 @@
 
 </div>
 
-<button
-  *ngIf="showPremiumCta"
-  class="premium-membership-cta"
-  type="button"
-  (click)="abrirModalPlanes()"
-  aria-label="Abrir METRO PREMIUM">
-  <span>METRO PREMIUM</span>
-</button>
-
 <app-membership-modal
   #membershipModal
   [userData]="userData"
@@ -1315,7 +1296,7 @@
     </div>
   </div>
 
-  <div class="card dashboard-card">
+  <div class="card dashboard-card" [class.dashboard-card--trial]="trialMode">
 
   <div class="anuncio-toast" *ngIf="showAnuncioToast && mensajeBurbuja" role="alert" aria-live="polite">
     <span class="anuncio-toast__pulse"></span>
@@ -1791,7 +1772,7 @@
 
 </div>
 
-<div class="floating-toolbar-container">
+<div class="floating-toolbar-container" [class.floating-toolbar-container--demo]="trialMode">
 
   <div id="demoTourToolbar" class="floating-toolbar">
 
@@ -1901,6 +1882,25 @@
 
   </div>
 
+</div>
+
+<div class="demo-toolbar-actions" *ngIf="trialMode" aria-label="Acciones del modo demo">
+  <button
+    *ngIf="showPremiumCta"
+    class="premium-membership-cta"
+    type="button"
+    (click)="abrirModalPlanes()"
+    aria-label="Abrir METRO PREMIUM">
+    <span>METRO PREMIUM</span>
+  </button>
+  <button
+    type="button"
+    class="demo-exit-button"
+    aria-label="Salir de modo demo y volver a la pantalla de login"
+    (click)="salirModoDemo()">
+    <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+    <span>SALIR DE MODO DEMO</span>
+  </button>
 </div>
 
 </div>
