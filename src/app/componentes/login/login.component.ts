@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AssetUrlPipe } from '../../pipes/asset-url.pipe';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { Component, ElementRef, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, Renderer2, ViewChild, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { AccessCodeService } from '../../servicios/access-code.service';
@@ -58,12 +58,16 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   password: string = '';
   isContentVisible: boolean = false;
-  loginStep: 'home' | 'login' | 'join' | 'register' | 'checkout' | 'adminCountry' | 'adminLogin' | 'demoCountry' | 'legacyRegister' | 'reactivate' = 'home';
+  loginStep: 'home' | 'login' | 'join' | 'register' | 'checkout' | 'adminCountry' | 'adminLogin' | 'demoCountry' | 'legacyRegister' | 'reactivate' | 'recover' = 'home';
   isAdminPwaSession = false;
   legacyData: LegacyCodeDTO | null = null;
   expiredCode: string = '';
   reactivateNewCode: string = '';
   reactivateEmail: string = '';
+  recoverEmail = signal('');
+  recoverTouched = signal(false);
+  recoverLoading = signal(false);
+  recoverEmailValid = computed(() => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.recoverEmail().trim()));
   websiteUrl: string = "https://wa.link/9lbeyq";
 
   errorMessage: string = '';
@@ -455,6 +459,41 @@ registerLegacy(): void {
       error: (err) => {
         const msg = err?.message || 'No se pudo reactivar la sesión.';
         this.uiDialog.error({ title: 'Error', text: msg });
+      }
+    });
+  }
+
+  openRecover(): void {
+    this.recoverEmail.set('');
+    this.recoverTouched.set(false);
+    this.loginStep = 'recover';
+  }
+
+  recoverCode(): void {
+    this.recoverTouched.set(true);
+    if (!this.recoverEmailValid()) return;
+    if (!navigator.onLine) {
+      this.uiDialog.info({ title: 'Sin conexión', text: 'Necesitás internet para recuperar tu código.' });
+      return;
+    }
+    this.recoverLoading.set(true);
+    this.authService.recoverCode(this.recoverEmail().trim()).subscribe({
+      next: (res) => {
+        this.recoverLoading.set(false);
+        this.code = res.code;
+        this.loginStep = 'login';
+        if (res.vencido) {
+          this.uiDialog.info({ title: 'Código vencido', text: 'Encontramos tu código y lo cargamos, pero está vencido. Para renovarlo escribinos por WhatsApp.' });
+        } else {
+          this.uiDialog.success({ title: 'Código cargado', text: 'Tocá ENTRAR para ingresar.' });
+        }
+      },
+      error: (err) => {
+        this.recoverLoading.set(false);
+        const text = err?.status === 429
+          ? 'Demasiados intentos. Intentá nuevamente en unos minutos.'
+          : extractApiErrorMessage(err, 'No se pudo recuperar el código. Intentá de nuevo.');
+        this.uiDialog.error({ title: 'No se pudo recuperar', text });
       }
     });
   }

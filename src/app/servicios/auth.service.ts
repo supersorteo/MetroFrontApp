@@ -266,6 +266,10 @@ export class AuthService {
       .pipe(catchError(this.handleError));
   }
 
+  recoverCode(email: string): Observable<{ code: string; vencido: boolean }> {
+    return this.http.post<{ code: string; vencido: boolean }>(`${this.apiUrl}/recover-code`, { email });
+  }
+
   getUserDataSummary(code: string): Observable<UserDataSummary | null> {
     return this.http.get<UserDataSummary>(`${this.apiUrl}/codes/${code}/summary`, { observe: 'response' }).pipe(
       map(r => r.status === 204 ? null : r.body),
