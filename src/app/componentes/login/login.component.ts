@@ -473,7 +473,7 @@ registerLegacy(): void {
     this.recoverTouched.set(true);
     if (!this.recoverEmailValid()) return;
     if (!navigator.onLine) {
-      this.uiDialog.info({ title: 'Sin conexión', text: 'Necesitás internet para recuperar tu código.' });
+      this.uiDialog.error({ title: 'Sin conexión', text: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.' });
       return;
     }
     this.recoverLoading.set(true);
@@ -490,10 +490,27 @@ registerLegacy(): void {
       },
       error: (err) => {
         this.recoverLoading.set(false);
-        const text = err?.status === 429
-          ? 'Demasiados intentos. Intentá nuevamente en unos minutos.'
-          : extractApiErrorMessage(err, 'No se pudo recuperar el código. Intentá de nuevo.');
-        this.uiDialog.error({ title: 'No se pudo recuperar', text });
+        const status = err?.status;
+        const serverText = extractApiErrorMessage(err, '');
+        if (status === 0 || !navigator.onLine) {
+          this.uiDialog.error({ title: 'Sin conexión', text: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.' });
+        } else if (status === 429) {
+          const secs = Number(err?.error?.retryAfterSeconds);
+          const text = secs > 0
+            ? `Hiciste demasiados intentos. Probá de nuevo en ${Math.ceil(secs / 60)} ${Math.ceil(secs / 60) === 1 ? 'minuto' : 'minutos'}.`
+            : (serverText || 'Hiciste demasiados intentos. Probá de nuevo en unos minutos.');
+          this.uiDialog.error({ title: 'Demasiados intentos', text });
+        } else if (status === 404) {
+          this.uiDialog.error({ title: 'Correo no registrado', text: serverText || 'Ese correo no está registrado en METRO.' });
+        } else if (status === 403) {
+          this.uiDialog.error({ title: 'Código desactivado', text: serverText || 'Tu código está desactivado. Contactá al administrador por WhatsApp.' });
+        } else if (status === 400) {
+          this.uiDialog.error({ title: 'Correo inválido', text: serverText || 'Ingresá un correo válido (ejemplo: nombre@dominio.com).' });
+        } else if (status >= 500) {
+          this.uiDialog.error({ title: 'Problema del servidor', text: 'Tuvimos un problema de nuestro lado. Intentá de nuevo en unos minutos.' });
+        } else {
+          this.uiDialog.error({ title: 'No se pudo recuperar', text: serverText || 'No se pudo recuperar el código. Intentá de nuevo.' });
+        }
       }
     });
   }
