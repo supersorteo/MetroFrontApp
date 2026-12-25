@@ -120,7 +120,6 @@ interface PdfActual {
   pais: string;
   info: PdfMensualInfo;
   version: string;
-  blobUrl: string | null;
   estado: PdfEstado;
 }
 
@@ -1526,7 +1525,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   };
   private readonly onPdfFoco = () => this.sincronizarPdf();
 
-  pdfActual = signal<PdfActual>({ pais: '', info: { existe: false }, version: '', blobUrl: null, estado: 'inicial' });
+  pdfActual = signal<PdfActual>({ pais: '', info: { existe: false }, version: '', estado: 'inicial' });
   pdfAvisoActualizado = signal(false);
   pdfModalAbierto = signal(false);
   pdfBotonEtiqueta = computed(() => {
@@ -1541,12 +1540,11 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     const i = this.pdfActual().info;
     return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda-Nov2026.pdf';
   });
-  pdfDescargaUrl = computed(() => {
-    const a = this.pdfActual();
-    return a.estado === 'ok' ? a.blobUrl : a.estado === 'respaldo' ? this.pdfRespaldo : null;
-  });
   pdfVisorUrl = computed<SafeResourceUrl | null>(() => {
-    const url = this.pdfDescargaUrl();
+    const a = this.pdfActual();
+    const url = a.estado === 'ok'
+      ? this.adminService.urlPdfMensual(a.pais, a.version)
+      : a.estado === 'respaldo' ? this.pdfRespaldo : null;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#navpanes=0`) : null;
   });
 
@@ -5185,8 +5183,6 @@ calcularCostoTotal(): number {
     if (this.pdfAvisoTimer) clearTimeout(this.pdfAvisoTimer);
     document.removeEventListener('visibilitychange', this.onPdfVisibilidad);
     window.removeEventListener('focus', this.onPdfFoco);
-    const url = this.pdfActual().blobUrl;
-    if (url) URL.revokeObjectURL(url);
   }
 
   private sincronizarPdf(forzar = false): void {
@@ -5198,17 +5194,6 @@ calcularCostoTotal(): number {
     const pais = this.paisParaPdf();
     this.pdfSincronizando = true;
     this.pdfSub = this.adminService.consultarPdfMensual(pais).pipe(
-      switchMap(info => {
-        const actual = this.pdfActual();
-        if (!info.existe || this.trialMode) {
-          return of({ info, version: '', blob: null as Blob | null });
-        }
-        const version = info.actualizadoEn ?? '';
-        if (!forzar && actual.estado === 'ok' && actual.pais === pais && actual.version === version) {
-          return of(null);
-        }
-        return this.adminService.descargarPdfMensual(pais, version).pipe(map(blob => ({ info, version, blob: blob as Blob | null })));
-      }),
       finalize(() => {
         this.pdfSincronizando = false;
         if (this.pdfPendiente) {
@@ -5217,23 +5202,23 @@ calcularCostoTotal(): number {
         }
       })
     ).subscribe({
-      next: res => {
-        if (res) this.aplicarPdf(pais, res.info, res.version, res.blob);
-      },
+      next: info => this.aplicarPdf(pais, info),
       error: err => {
-        console.warn('[PDF mensual] No se pudo sincronizar', err);
-        if (this.pdfActual().estado !== 'ok' && this.pdfActual().estado !== 'respaldo') {
+        console.warn('[PDF mensual] No se pudo consultar', err);
+        const estado = this.pdfActual().estado;
+        if (estado !== 'ok' && estado !== 'respaldo') {
           this.pdfActual.update(a => ({ ...a, estado: 'error' }));
         }
       }
     });
   }
 
-  private aplicarPdf(pais: string, info: PdfMensualInfo, version: string, blob: Blob | null): void {
+  private aplicarPdf(pais: string, info: PdfMensualInfo): void {
     const anterior = this.pdfActual();
-    const blobUrl = blob ? URL.createObjectURL(blob) : null;
-    this.pdfActual.set({ pais, info, version, blobUrl, estado: blob ? 'ok' : 'respaldo' });
-    if (anterior.blobUrl) URL.revokeObjectURL(anterior.blobUrl);
+    const version = info.existe ? (info.actualizadoEn ?? '') : '';
+    const estado: PdfEstado = info.existe ? 'ok' : 'respaldo';
+    if (anterior.pais === pais && anterior.version === version && anterior.estado === estado) return;
+    this.pdfActual.set({ pais, info, version, estado });
     const modalAbierto = document.getElementById('pdfViviendaModal')?.classList.contains('show');
     if (modalAbierto && anterior.version && anterior.version !== version) {
       this.pdfAvisoActualizado.set(true);
