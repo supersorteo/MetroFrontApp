@@ -21,9 +21,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js';
     }
   `,
   styles: [`
-    :host { display: block; background: #e9ecef; min-height: 100%; }
-    .pdf-visor-paginas { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; }
-    .pdf-visor-paginas ::ng-deep canvas { display: block; max-width: 100%; height: auto !important; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+    :host { display: block; background: #e9ecef; min-height: 100%; min-width: 794px; }
+    .pdf-visor-paginas { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+    .pdf-visor-paginas ::ng-deep canvas { display: block; width: 100%; height: auto !important; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
     .pdf-visor-estado { padding: 2rem; text-align: center; color: #6c757d; }
   `]
 })
