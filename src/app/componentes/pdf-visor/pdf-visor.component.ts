@@ -60,7 +60,7 @@ export class PdfVisorComponent implements OnDestroy {
     this.http.get(url, { responseType: 'arraybuffer' }).subscribe({
       next: async datos => {
         try {
-          const doc = await pdfjsLib.getDocument({ data: new Uint8Array(datos) }).promise;
+          const doc = await pdfjsLib.getDocument({ data: new Uint8Array(datos), isEvalSupported: false }).promise;
           if (gen !== this.generacion) { doc.destroy(); return; }
           const nodos: HTMLCanvasElement[] = [];
           const escala = Math.min(window.devicePixelRatio || 1, 2) * 1.6;
