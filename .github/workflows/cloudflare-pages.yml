@@ -92,8 +92,28 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT"
           code="$(curl -sS -o "$RUNNER_TEMP/pages-project.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url")"
-          if [ "$code" = 404 ]; then
-            npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch master
+          if [ "$code" = 404 ] || [ "$code" = 403 ]; then
+            # Missing projects may return access denied; verify account access first.
+            page=1
+            while :; do
+              list_code="$(curl -sS -o "$RUNNER_TEMP/pages-list.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "${url%/*}?page=$page&per_page=10")"
+              if [ "$list_code" != 200 ]; then
+                echo "Cloudflare account Pages list failed (HTTP $list_code)."
+                jq -r '[.errors[]?.code] | "API error codes: \(.)"' "$RUNNER_TEMP/pages-list.json" || true
+                exit 1
+              fi
+              jq -e '.success == true' "$RUNNER_TEMP/pages-list.json" >/dev/null
+              if jq -e --arg name "$PAGES_PROJECT" 'any(.result[]; .name == $name)' "$RUNNER_TEMP/pages-list.json" >/dev/null; then
+                jq -e --arg name "$PAGES_PROJECT" 'any(.result[]; .name == $name and .production_branch == "master" and .source == null)' "$RUNNER_TEMP/pages-list.json" >/dev/null
+                break
+              fi
+              total="$(jq -r '.result_info.total_pages // 1' "$RUNNER_TEMP/pages-list.json")"
+              if [ "$page" -ge "$total" ]; then
+                npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch master
+                break
+              fi
+              page=$((page+1))
+            done
           elif [ "$code" = 200 ]; then
             jq -e --arg name "$PAGES_PROJECT" '.success == true and .result.name == $name and .result.production_branch == "master" and (.result.source == null)' "$RUNNER_TEMP/pages-project.json" > /dev/null
           else
