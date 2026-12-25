@@ -1,5 +1,5 @@
 ﻿import { CommonModule } from '@angular/common';
-import { Component, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
+import { Component, AfterViewInit, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { HttpClient } from '@angular/common/http';
@@ -8,7 +8,7 @@ import { Subscription } from 'rxjs';
 
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
-import { Admin, AdminMembershipLimits, AdminService } from '../../servicios/admin.service';
+import { Admin, AdminMembershipLimits, AdminService, PdfMensualInfo } from '../../servicios/admin.service';
 import { EmpresaVerificacionService, VerificacionAdminDto } from '../../servicios/empresa-verificacion.service';
 import { Tarea, TareaService } from '../../servicios/tarea.service';
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
@@ -119,6 +119,14 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   mensajeBurbuja = '';
   showMensajeModal = false;
   mensajeBurbujaEdit = '';
+
+  readonly meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  readonly aniosPdf = [new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1];
+  pdfInfo = signal<PdfMensualInfo>({ existe: false });
+  pdfArchivo = signal<File | null>(null);
+  pdfMes = signal(new Date().getMonth() + 1);
+  pdfAnio = signal(new Date().getFullYear());
+  pdfSubiendo = signal(false);
 
   totalCodes = 0;
   activeCodes = 0;
@@ -256,6 +264,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sessionPollInterval = setInterval(() => this.loadActiveSessions(), 10000);
     this.subscribeToAdminEvents();
     this.cargarMensajeBurbuja();
+    this.cargarPdfMensual();
   }
 
   ngAfterViewInit(): void {
@@ -691,6 +700,73 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   cargarMensajeBurbuja(): void {
     this.adminService.getMensajeBurbuja(this.admin.pais).subscribe(msg => {
       this.mensajeBurbuja = msg;
+    });
+  }
+
+  cargarPdfMensual(): void {
+    this.adminService.getPdfMensual(this.admin.pais).subscribe(info => {
+      this.pdfInfo.set(info);
+      if (info.existe && info.mes && info.anio) {
+        this.pdfMes.set(info.mes);
+        this.pdfAnio.set(info.anio);
+      }
+    });
+  }
+
+  onPdfSeleccionado(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) {
+      this.pdfArchivo.set(null);
+      return;
+    }
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      this.uiDialog.warning({ title: 'Archivo no válido', text: 'Seleccioná un archivo PDF.' });
+      input.value = '';
+      this.pdfArchivo.set(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.uiDialog.warning({ title: 'Archivo muy pesado', text: 'El PDF no puede superar los 5 MB.' });
+      input.value = '';
+      this.pdfArchivo.set(null);
+      return;
+    }
+    this.pdfArchivo.set(file);
+  }
+
+  subirPdfMensual(): void {
+    const file = this.pdfArchivo();
+    if (!file) {
+      this.uiDialog.warning({ title: 'Falta el archivo', text: 'Seleccioná el PDF que querés subir.' });
+      return;
+    }
+    this.pdfSubiendo.set(true);
+    this.adminService.subirPdfMensual(this.admin.id, file, this.pdfMes(), this.pdfAnio()).subscribe({
+      next: info => {
+        this.pdfSubiendo.set(false);
+        this.pdfInfo.set(info);
+        this.pdfArchivo.set(null);
+        const input = document.getElementById('pdfMensualInput') as HTMLInputElement | null;
+        if (input) input.value = '';
+        this.uiDialog.success({ title: 'PDF publicado', text: `Los usuarios ya ven el PDF de ${info.etiqueta}.` });
+      },
+      error: err => {
+        this.pdfSubiendo.set(false);
+        this.uiDialog.error({ title: 'No se pudo subir', text: err?.error?.error || 'No se pudo subir el PDF. Intentá de nuevo.' });
+      }
+    });
+  }
+
+  async eliminarPdfMensual(): Promise<void> {
+    const ok = await this.uiDialog.confirmDelete('el PDF del mes', 'Los usuarios dejarán de ver el PDF de tu país hasta que subas uno nuevo.');
+    if (!ok) return;
+    this.adminService.borrarPdfMensual(this.admin.id).subscribe({
+      next: () => {
+        this.pdfInfo.set({ existe: false });
+        this.uiDialog.success({ title: 'Eliminado', text: 'El PDF del mes fue eliminado.' });
+      },
+      error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo eliminar el PDF.' })
     });
   }
 

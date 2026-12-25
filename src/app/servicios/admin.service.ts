@@ -50,6 +50,16 @@ export interface AdminMembershipLimits {
 
 const SESSION_KEY = ADMIN_SESSION_KEY;
 const RETURN_URL_KEY = 'metro_admin_return_url';
+export interface PdfMensualInfo {
+  existe: boolean;
+  mes?: number;
+  anio?: number;
+  etiqueta?: string;
+  nombreArchivo?: string;
+  tamano?: number;
+  actualizadoEn?: string;
+}
+
 const API_URL = `${API_BASE_URL}/admin-panel`;
 
 @Injectable({ providedIn: 'root' })
@@ -209,6 +219,28 @@ export class AdminService {
       map(() => true),
       catchError(() => of(false))
     );
+  }
+
+  getPdfMensual(pais: string): Observable<PdfMensualInfo> {
+    return this.http.get<PdfMensualInfo>(`${API_URL}/pais/${pais}/pdf-mensual`).pipe(
+      catchError(() => of({ existe: false }))
+    );
+  }
+
+  descargarPdfMensual(pais: string): Observable<Blob> {
+    return this.http.get(`${API_URL}/pais/${pais}/pdf-mensual/archivo`, { responseType: 'blob' });
+  }
+
+  subirPdfMensual(id: string, file: File, mes: number, anio: number): Observable<PdfMensualInfo> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mes', String(mes));
+    form.append('anio', String(anio));
+    return this.http.put<PdfMensualInfo>(`${API_URL}/${id}/pdf-mensual`, form);
+  }
+
+  borrarPdfMensual(id: string): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/${id}/pdf-mensual`);
   }
 
 }

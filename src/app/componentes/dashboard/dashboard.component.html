@@ -333,7 +333,7 @@
       <li class="w-100 mt-3">
 
         <button (click)="abrirPdfVivienda()" class="btn btn-primary btn-block animate w-100">
-          <i class="bi bi-file-earmark-pdf me-1"></i>PDF Valor Vivienda NOV/2026
+          <i class="bi bi-file-earmark-pdf me-1"></i>PDF Valor Vivienda {{ pdfBotonEtiqueta() }}
         </button>
 
       </li>
@@ -4986,7 +4986,7 @@
   </div>
 </div>
 
-<!-- MODAL PDF VALOR VIVIENDA NOV/2026 -->
+<!-- MODAL PDF VALOR VIVIENDA (mes dinámico) -->
 <div class="modal fade" id="pdfViviendaModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered pdf-vivienda-dialog">
     <div class="modal-content modal-zona pdf-vivienda-content">
@@ -4994,24 +4994,30 @@
       <div class="modal-header pdf-vivienda-header">
         <div class="d-flex align-items-center gap-2">
           <i class="bi bi-file-earmark-pdf-fill fs-5 text-danger"></i>
-          <h5 class="modal-title mb-0">PDF Valor Vivienda — Noviembre 2026</h5>
+          <h5 class="modal-title mb-0">PDF Valor Vivienda — {{ pdfTitulo() }}</h5>
         </div>
         <div class="d-flex align-items-center gap-2">
-          <a href="assets/pdf-vivienda-nov2026.pdf"
-             download="PDF-Valor-Vivienda-Nov2026.pdf"
-             class="btn btn-sm btn-outline-danger pdf-vivienda-download-btn">
-            <i class="bi bi-download me-1"></i>Descargar
-          </a>
+          @if (pdfDescargaUrl()) {
+            <a [href]="pdfDescargaUrl()"
+               [attr.download]="pdfNombreDescarga()"
+               class="btn btn-sm btn-outline-danger pdf-vivienda-download-btn">
+              <i class="bi bi-download me-1"></i>Descargar
+            </a>
+          }
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
       </div>
 
       <div class="modal-body pdf-vivienda-body p-0">
-        <iframe src="assets/pdf-vivienda-nov2026.pdf#navpanes=0"
-                class="pdf-vivienda-iframe"
-                type="application/pdf"
-                title="PDF Valor Vivienda Noviembre 2026">
-        </iframe>
+        @if (pdfCargando()) {
+          <div class="d-flex align-items-center justify-content-center h-100 text-muted">Cargando PDF…</div>
+        } @else if (pdfUrl()) {
+          <iframe [src]="pdfUrl()"
+                  class="pdf-vivienda-iframe"
+                  type="application/pdf"
+                  [title]="'PDF Valor Vivienda ' + pdfTitulo()">
+          </iframe>
+        }
       </div>
 
     </div>

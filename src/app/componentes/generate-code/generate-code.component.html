@@ -659,6 +659,60 @@
       </div>
     </div>
 
+    <!-- ── PDF del mes ──────────────────────────────── -->
+    <div class="admin-table-section" id="sec-pdf-mensual">
+      <div class="admin-table-header">
+        <h2 class="admin-section-title">PDF del mes</h2>
+      </div>
+      <div class="msg-card pdf-card">
+        <div class="pdf-card__status">
+          @if (pdfInfo().existe) {
+            <i class="bi bi-file-earmark-pdf-fill pdf-card__icon"></i>
+            <div class="pdf-card__info">
+              <strong>{{ pdfInfo().etiqueta }}</strong>
+              <span>{{ pdfInfo().nombreArchivo }} · {{ ((pdfInfo().tamano || 0) / 1024) | number:'1.0-0' }} KB</span>
+            </div>
+            <button type="button" class="pdf-card__delete" (click)="eliminarPdfMensual()">Eliminar</button>
+          } @else {
+            <i class="bi bi-file-earmark-x pdf-card__icon pdf-card__icon--off"></i>
+            <div class="pdf-card__info">
+              <strong>Sin PDF cargado</strong>
+              <span>Los usuarios de {{ admin.pais | titlecase }} ven el PDF por defecto de la app.</span>
+            </div>
+          }
+        </div>
+        <div class="pdf-card__form">
+          <div class="pdf-card__field">
+            <label class="at-label" for="pdfMes">Mes</label>
+            <select id="pdfMes" class="pdf-card__select" [ngModel]="pdfMes()" (ngModelChange)="pdfMes.set(+$event)">
+              @for (m of meses; track $index) {
+                <option [value]="$index + 1">{{ m }}</option>
+              }
+            </select>
+          </div>
+          <div class="pdf-card__field">
+            <label class="at-label" for="pdfAnio">Año</label>
+            <select id="pdfAnio" class="pdf-card__select" [ngModel]="pdfAnio()" (ngModelChange)="pdfAnio.set(+$event)">
+              @for (a of aniosPdf; track a) {
+                <option [value]="a">{{ a }}</option>
+              }
+            </select>
+          </div>
+          <div class="pdf-card__field pdf-card__field--file">
+            <label class="at-label" for="pdfMensualInput">Archivo PDF (máx. 5 MB)</label>
+            <input id="pdfMensualInput" type="file" accept="application/pdf,.pdf" class="pdf-card__file" (change)="onPdfSeleccionado($event)">
+          </div>
+        </div>
+        <div class="msg-card__footer">
+          <span class="msg-card__hint">El botón del dashboard muestra el mes que elijas. Subir uno nuevo reemplaza al anterior.</span>
+          <button type="button" class="at-modal__btn at-modal__btn--save msg-card__edit-btn"
+                  [disabled]="pdfSubiendo() || !pdfArchivo()" (click)="subirPdfMensual()">
+            {{ pdfSubiendo() ? 'Subiendo…' : 'Subir PDF' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- ── Modal editar mensaje ──────────────────────── -->
     <div class="admin-overlay at-modal-overlay" *ngIf="showMensajeModal" (click)="cerrarMensajeModal()">
       <div class="at-modal at-modal--mensaje" (click)="$event.stopPropagation()">

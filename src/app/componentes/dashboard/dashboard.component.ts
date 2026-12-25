@@ -1,7 +1,7 @@
 ﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject, ChangeDetectorRef } from '@angular/core';
-import { interval, lastValueFrom, Subject } from 'rxjs';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject, ChangeDetectorRef, signal, computed } from '@angular/core';
+import { interval, lastValueFrom, of, Subject } from 'rxjs';
 import { switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
@@ -32,7 +32,8 @@ import { PresupuestoStore } from '../../stores/presupuesto.store';
 import { TareaPersonalizadaService, TareaPersonalizada } from '../../servicios/tarea-personalizada.service';
 import { AppToastService } from '../../servicios/app-toast.service';
 import { MembershipLimits, MembershipLimitsService } from '../../servicios/membership-limits.service';
-import { AdminService } from '../../servicios/admin.service';
+import { AdminService, PdfMensualInfo } from '../../servicios/admin.service';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { PrecioMaterial, PrecioMaterialService } from '../../servicios/precio-material.service';
 import { PHONE_COUNTRIES, PhoneCountry, validatePhone } from '../../core/utils/phone-validation.util';
@@ -1502,6 +1503,27 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
   readonly empresaStore = inject(EmpresaStore);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly pdfAbreviaturas = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  private pdfObjectUrl: string | null = null;
+  private readonly pdfRespaldo = 'assets/pdf-vivienda-nov2026.pdf';
+  pdfInfo = signal<PdfMensualInfo>({ existe: false });
+  pdfUrl = signal<SafeResourceUrl | null>(null);
+  pdfDescargaUrl = signal<string>('');
+  pdfCargando = signal(false);
+  pdfBotonEtiqueta = computed(() => {
+    const i = this.pdfInfo();
+    return i.existe && i.mes && i.anio ? `${this.pdfAbreviaturas[i.mes - 1]}/${i.anio}` : 'NOV/2026';
+  });
+  pdfTitulo = computed(() => {
+    const i = this.pdfInfo();
+    return i.existe && i.etiqueta ? i.etiqueta : 'Noviembre 2026';
+  });
+  pdfNombreDescarga = computed(() => {
+    const i = this.pdfInfo();
+    return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda-Nov2026.pdf';
+  });
+
   readonly clienteStore = inject(ClienteStore);
   readonly userTareaStore = inject(UserTareaStore);
   readonly presupuestoStore = inject(PresupuestoStore);
@@ -1638,6 +1660,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.loadLegacyBudgetList();
     this.initSession();
     this.cargarMensajeDashboard();
+    this.cargarPdfInfo();
     // this.suscribirMensajePublico(); // SSE reemplazado por polling
     this.iniciarPollingMensaje();
     this.iniciarDemoOnboarding();
@@ -5110,6 +5133,28 @@ calcularCostoTotal(): number {
 
 
 
+  private paisParaPdf(): string {
+    if (this.userData?.pais) return this.userData.pais;
+    try {
+      const stored = JSON.parse(localStorage.getItem('userData') || '{}');
+      if (stored?.pais) return stored.pais;
+    } catch {}
+    return localStorage.getItem('demoPais') || 'Argentina';
+  }
+
+  private cargarPdfInfo(): void {
+    this.adminService.getPdfMensual(this.paisParaPdf()).subscribe(info => this.pdfInfo.set(info));
+  }
+
+  private liberarPdf(): void {
+    if (this.pdfObjectUrl) {
+      URL.revokeObjectURL(this.pdfObjectUrl);
+      this.pdfObjectUrl = null;
+    }
+    this.pdfUrl.set(null);
+    this.pdfDescargaUrl.set('');
+  }
+
   abrirPdfVivienda() {
     if (this.trialMode) {
       this.uiDialog.warning({
@@ -5119,10 +5164,34 @@ calcularCostoTotal(): number {
       return;
     }
     const modal = document.getElementById('pdfViviendaModal');
-    if (modal) {
-      const bsModal = new (window as any).bootstrap.Modal(modal);
-      bsModal.show();
-    }
+    if (!modal) return;
+    this.liberarPdf();
+    this.pdfCargando.set(true);
+    new (window as any).bootstrap.Modal(modal).show();
+    modal.addEventListener('hidden.bs.modal', () => this.liberarPdf(), { once: true });
+    this.adminService.getPdfMensual(this.paisParaPdf()).pipe(
+      switchMap(info => {
+        this.pdfInfo.set(info);
+        return info.existe ? this.adminService.descargarPdfMensual(this.paisParaPdf()) : of<Blob | null>(null);
+      })
+    ).subscribe({
+      next: blob => {
+        this.pdfCargando.set(false);
+        if (blob) {
+          this.pdfObjectUrl = URL.createObjectURL(blob);
+          this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfObjectUrl}#navpanes=0`));
+          this.pdfDescargaUrl.set(this.pdfObjectUrl);
+        } else {
+          this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfRespaldo}#navpanes=0`));
+          this.pdfDescargaUrl.set(this.pdfRespaldo);
+        }
+      },
+      error: () => {
+        this.pdfCargando.set(false);
+        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfRespaldo}#navpanes=0`));
+        this.pdfDescargaUrl.set(this.pdfRespaldo);
+      }
+    });
   }
 
   abrirGoogleSheets2() {

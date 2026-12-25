@@ -3166,3 +3166,72 @@
 .limits-modal--verif-precios {
   max-width: 600px;
 }
+
+
+.pdf-card {
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.2rem 1.5rem 0.4rem;
+  }
+
+  &__icon {
+    font-size: 2rem;
+    color: #dc2626;
+
+    &--off { color: rgba(15,28,63,0.3); }
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+
+    strong { color: #1e3a8a; font-size: 0.95rem; }
+    span { font-size: 0.78rem; color: rgba(15,28,63,0.55); overflow: hidden; text-overflow: ellipsis; }
+  }
+
+  &__delete {
+    background: transparent;
+    border: 1px solid rgba(220,38,38,0.4);
+    color: #dc2626;
+    border-radius: 10px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover { background: rgba(220,38,38,0.08); }
+  }
+
+  &__form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    padding: 0.9rem 1.5rem 1.1rem;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 120px;
+
+    &--file { flex: 1 1 220px; }
+  }
+
+  &__select,
+  &__file {
+    border: 1px solid rgba(37,99,200,0.22);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 0.85rem;
+    background: #fff;
+    color: #1e3a8a;
+  }
+}
+
+@media (max-width: 575px) {
+  .pdf-card__field { flex: 1 1 100%; }
+}
