@@ -114,7 +114,7 @@ function cleanupBootstrapModals(): void {
   });
 }
 
-type PdfEstado = 'inicial' | 'cargando' | 'ok' | 'respaldo' | 'error';
+type PdfEstado = 'inicial' | 'cargando' | 'ok' | 'sin-pdf' | 'error';
 
 interface PdfActual {
   pais: string;
@@ -1514,7 +1514,6 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   readonly empresaStore = inject(EmpresaStore);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly pdfAbreviaturas = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-  private readonly pdfRespaldo = 'assets/pdf-vivienda-nov2026.pdf';
   private pdfSincronizando = false;
   private pdfPendiente = false;
   private pdfSub: Subscription | null = null;
@@ -1528,24 +1527,25 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   pdfActual = signal<PdfActual>({ pais: '', info: { existe: false }, version: '', estado: 'inicial' });
   pdfAvisoActualizado = signal(false);
   pdfModalAbierto = signal(false);
+  pdfDescargando = signal(false);
+  pdfDisponible = computed(() => this.pdfActual().estado === 'ok');
   pdfBotonEtiqueta = computed(() => {
     const i = this.pdfActual().info;
-    return i.existe && i.mes && i.anio ? `${this.pdfAbreviaturas[i.mes - 1]}/${i.anio}` : 'NOV/2026';
+    return i.existe && i.mes && i.anio ? `${this.pdfAbreviaturas[i.mes - 1]}/${i.anio}` : '';
   });
   pdfTitulo = computed(() => {
     const i = this.pdfActual().info;
-    return i.existe && i.etiqueta ? i.etiqueta : 'Noviembre 2026';
+    return i.existe && i.etiqueta ? i.etiqueta : '';
   });
   pdfNombreDescarga = computed(() => {
     const i = this.pdfActual().info;
-    return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda-Nov2026.pdf';
+    return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda.pdf';
   });
   pdfVisorUrl = computed<SafeResourceUrl | null>(() => {
     const a = this.pdfActual();
-    const url = a.estado === 'ok'
-      ? this.adminService.urlPdfMensual(a.pais, a.version)
-      : a.estado === 'respaldo' ? this.pdfRespaldo : null;
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#navpanes=0`) : null;
+    return a.estado === 'ok'
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(`${this.adminService.urlPdfMensual(a.pais, a.version)}#navpanes=0`)
+      : null;
   });
 
   readonly clienteStore = inject(ClienteStore);
@@ -5206,7 +5206,7 @@ calcularCostoTotal(): number {
       error: err => {
         console.warn('[PDF mensual] No se pudo consultar', err);
         const estado = this.pdfActual().estado;
-        if (estado !== 'ok' && estado !== 'respaldo') {
+        if (estado !== 'ok' && estado !== 'sin-pdf') {
           this.pdfActual.update(a => ({ ...a, estado: 'error' }));
         }
       }
@@ -5216,7 +5216,7 @@ calcularCostoTotal(): number {
   private aplicarPdf(pais: string, info: PdfMensualInfo): void {
     const anterior = this.pdfActual();
     const version = info.existe ? (info.actualizadoEn ?? '') : '';
-    const estado: PdfEstado = info.existe ? 'ok' : 'respaldo';
+    const estado: PdfEstado = info.existe ? 'ok' : 'sin-pdf';
     if (anterior.pais === pais && anterior.version === version && anterior.estado === estado) return;
     this.pdfActual.set({ pais, info, version, estado });
     const modalAbierto = document.getElementById('pdfViviendaModal')?.classList.contains('show');
@@ -5230,6 +5230,31 @@ calcularCostoTotal(): number {
   reintentarPdf(): void {
     this.pdfActual.update(a => ({ ...a, estado: 'cargando' }));
     this.sincronizarPdf(true);
+  }
+
+  descargarPdfVivienda(): void {
+    const a = this.pdfActual();
+    if (a.estado !== 'ok' || this.pdfDescargando()) return;
+    const nombre = this.pdfNombreDescarga();
+    this.pdfDescargando.set(true);
+    this.adminService.descargarPdfMensual(a.pais, a.version).pipe(
+      finalize(() => this.pdfDescargando.set(false))
+    ).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = nombre;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+      error: () => this.uiDialog.warning({
+        title: 'No se pudo descargar',
+        text: 'Revisá tu conexión e intentá de nuevo.'
+      })
+    });
   }
 
   abrirPdfVivienda() {

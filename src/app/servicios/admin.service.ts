@@ -235,6 +235,10 @@ export class AdminService {
     return `${API_URL}/pais/${pais}/pdf-mensual/archivo?v=${encodeURIComponent(version)}`;
   }
 
+  descargarPdfMensual(pais: string, version: string): Observable<Blob> {
+    return this.http.get(this.urlPdfMensual(pais, version), { responseType: 'blob' });
+  }
+
   subirPdfMensual(id: string, file: File, mes: number, anio: number): Observable<PdfMensualInfo> {
     const form = new FormData();
     form.append('file', file);
