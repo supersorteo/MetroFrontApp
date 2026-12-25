@@ -1542,10 +1542,6 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     const i = this.pdfActual().info;
     return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda.pdf';
   });
-  pdfVisorUrl = computed<string>(() => {
-    const a = this.pdfActual();
-    return a.estado === 'ok' ? this.adminService.urlPdfMensual(a.pais, a.version) : '';
-  });
 
   readonly clienteStore = inject(ClienteStore);
   readonly userTareaStore = inject(UserTareaStore);
@@ -5236,11 +5232,11 @@ calcularCostoTotal(): number {
     if (a.estado !== 'ok' || this.pdfDescargando()) return;
     const nombre = this.pdfNombreDescarga();
     this.pdfDescargando.set(true);
-    this.adminService.descargarPdfMensual(a.pais, a.version).pipe(
+    this.adminService.datosPdfMensual(a.pais).pipe(
       finalize(() => this.pdfDescargando.set(false))
     ).subscribe({
-      next: blob => {
-        const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      next: bytes => {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
         const enlace = document.createElement('a');
         enlace.href = url;
         enlace.download = nombre;

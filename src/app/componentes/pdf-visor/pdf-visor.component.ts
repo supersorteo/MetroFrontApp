@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { AdminService } from '../../servicios/admin.service';
 import * as pdfjsLib from 'pdfjs-dist';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js';
@@ -28,8 +28,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/assets/pdfjs/pdf.worker.min.js';
   `]
 })
 export class PdfVisorComponent implements OnDestroy {
-  private readonly http = inject(HttpClient);
-  readonly url = input.required<string>();
+  private readonly adminService = inject(AdminService);
+  readonly pais = input.required<string>();
+  readonly version = input.required<string>();
   readonly fallido = output<void>();
   private readonly contenedor = viewChild.required<ElementRef<HTMLDivElement>>('paginas');
   readonly cargando = signal(false);
@@ -39,13 +40,14 @@ export class PdfVisorComponent implements OnDestroy {
 
   constructor() {
     effect(() => {
-      const url = this.url();
-      this.mostrar(url);
+      const pais = this.pais();
+      this.version();
+      this.mostrar(pais);
     }, { allowSignalWrites: true });
   }
 
   reintentar(): void {
-    this.mostrar(this.url());
+    this.mostrar(this.pais());
   }
 
   ngOnDestroy(): void {
@@ -53,14 +55,14 @@ export class PdfVisorComponent implements OnDestroy {
     this.doc?.destroy();
   }
 
-  private mostrar(url: string): void {
+  private mostrar(pais: string): void {
     const gen = ++this.generacion;
     this.cargando.set(true);
     this.fallo.set(false);
-    this.http.get(url, { responseType: 'arraybuffer' }).subscribe({
+    this.adminService.datosPdfMensual(pais).subscribe({
       next: async datos => {
         try {
-          const doc = await pdfjsLib.getDocument({ data: new Uint8Array(datos), isEvalSupported: false }).promise;
+          const doc = await pdfjsLib.getDocument({ data: datos, isEvalSupported: false }).promise;
           if (gen !== this.generacion) { doc.destroy(); return; }
           const nodos: HTMLCanvasElement[] = [];
           const escala = Math.min(window.devicePixelRatio || 1, 2) * 1.6;

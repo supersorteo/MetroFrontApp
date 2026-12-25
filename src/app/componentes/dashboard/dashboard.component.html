@@ -5016,7 +5016,7 @@
         } @else {
         @switch (pdfActual().estado) {
           @case ('ok') {
-            <app-pdf-visor [url]="pdfVisorUrl()"></app-pdf-visor>
+            <app-pdf-visor [pais]="pdfActual().pais" [version]="pdfActual().version"></app-pdf-visor>
           }
           @case ('sin-pdf') {
             <div class="d-flex align-items-center justify-content-center h-100 text-muted p-4 text-center">Todavía no hay un PDF publicado para tu país.</div>
