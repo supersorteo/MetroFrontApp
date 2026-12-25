@@ -32,8 +32,9 @@ import { PresupuestoStore } from '../../stores/presupuesto.store';
 import { TareaPersonalizadaService, TareaPersonalizada } from '../../servicios/tarea-personalizada.service';
 import { AppToastService } from '../../servicios/app-toast.service';
 import { MembershipLimits, MembershipLimitsService } from '../../servicios/membership-limits.service';
+import { PdfVisorComponent } from '../pdf-visor/pdf-visor.component';
 import { AdminService, PdfMensualInfo } from '../../servicios/admin.service';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { PrecioMaterial, PrecioMaterialService } from '../../servicios/precio-material.service';
 import { PHONE_COUNTRIES, PhoneCountry, validatePhone } from '../../core/utils/phone-validation.util';
@@ -136,7 +137,8 @@ interface PdfActual {
     TerminosCondicionesComponent,
     MembershipModalComponent,
     EmpresaVerificacionModalComponent,
-    AssetUrlPipe
+    AssetUrlPipe,
+    PdfVisorComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
@@ -1512,7 +1514,6 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
   readonly empresaStore = inject(EmpresaStore);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly pdfAbreviaturas = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
   private pdfSincronizando = false;
   private pdfPendiente = false;
@@ -1541,11 +1542,9 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     const i = this.pdfActual().info;
     return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda.pdf';
   });
-  pdfVisorUrl = computed<SafeResourceUrl | null>(() => {
+  pdfVisorUrl = computed<string>(() => {
     const a = this.pdfActual();
-    return a.estado === 'ok'
-      ? this.sanitizer.bypassSecurityTrustResourceUrl(`${this.adminService.urlPdfMensual(a.pais, a.version)}#navpanes=0`)
-      : null;
+    return a.estado === 'ok' ? this.adminService.urlPdfMensual(a.pais, a.version) : '';
   });
 
   readonly clienteStore = inject(ClienteStore);

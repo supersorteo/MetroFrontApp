@@ -5016,8 +5016,7 @@
         } @else {
         @switch (pdfActual().estado) {
           @case ('ok') {
-            <iframe [src]="pdfVisorUrl()" class="pdf-vivienda-iframe" type="application/pdf"
-                    [title]="'PDF Valor Vivienda ' + pdfTitulo()"></iframe>
+            <app-pdf-visor [url]="pdfVisorUrl()"></app-pdf-visor>
           }
           @case ('sin-pdf') {
             <div class="d-flex align-items-center justify-content-center h-100 text-muted p-4 text-center">Todavía no hay un PDF publicado para tu país.</div>
