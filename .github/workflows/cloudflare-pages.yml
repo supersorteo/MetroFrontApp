@@ -1,0 +1,104 @@
+name: Metro - Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - master
+      - cloudflare-deploy-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metro-cloudflare-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.0'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build Angular
+        run: npm run build -- --configuration production
+      - name: Prepare Pages assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=dist/pruebaw/browser
+          test -s "$out/index.html"
+          test -s "$out/ngsw.json"
+          test ! -f "$out/404.html"
+          # Pages supplies native SPA fallback. Do not rewrite static assets.
+          rm -f "$out/_redirects"
+          cat > "$out/_headers" <<'HEADERS'
+          /*.js
+            Cache-Control: public, max-age=31536000, immutable
+          /*.css
+            Cache-Control: public, max-age=31536000, immutable
+          /ngsw-worker.js
+            ! Cache-Control
+            Cache-Control: no-cache, must-revalidate
+          /safety-worker.js
+            ! Cache-Control
+            Cache-Control: no-cache, must-revalidate
+          /worker-basic.min.js
+            ! Cache-Control
+            Cache-Control: no-cache, must-revalidate
+          /ngsw.json
+            Cache-Control: no-cache, no-store, must-revalidate
+          /*.webmanifest
+            Cache-Control: no-cache
+          https://metrofrontapp-ci.pages.dev/*
+            X-Robots-Tag: noindex
+          HEADERS
+          find "$out" -type f -size +25M -print | tee "$RUNNER_TEMP/oversize.txt"
+          test ! -s "$RUNNER_TEMP/oversize.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metro-browser
+          path: dist/pruebaw/browser
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: ${{ vars.CLOUDFLARE_PAGES_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PAGES_PROJECT: metrofrontapp-ci
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: metro-browser
+          path: metro-browser
+      - name: Verify or create direct-upload Pages project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT"
+          code="$(curl -sS -o "$RUNNER_TEMP/pages-project.json" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url")"
+          if [ "$code" = 404 ]; then
+            npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch master
+          elif [ "$code" = 200 ]; then
+            jq -e --arg name "$PAGES_PROJECT" '.success == true and .result.name == $name and .result.production_branch == "master" and (.result.source == null)' "$RUNNER_TEMP/pages-project.json" > /dev/null
+          else
+            echo "Cloudflare project lookup failed (HTTP $code)."
+            exit 1
+          fi
+      - name: Deploy built assets
+        run: npx --yes wrangler@4 pages deploy metro-browser --project-name "$PAGES_PROJECT" --branch "$GITHUB_REF_NAME"
