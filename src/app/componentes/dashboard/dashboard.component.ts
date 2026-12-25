@@ -1,8 +1,8 @@
 ﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject, ChangeDetectorRef, signal, computed } from '@angular/core';
-import { interval, lastValueFrom, of, Subject } from 'rxjs';
-import { switchMap, takeUntil } from 'rxjs/operators';
+import { interval, lastValueFrom, of, Subject, Subscription } from 'rxjs';
+import { finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -112,6 +112,16 @@ function cleanupBootstrapModals(): void {
     el.classList.remove('show');
     (el as HTMLElement).style.display = 'none';
   });
+}
+
+type PdfEstado = 'inicial' | 'cargando' | 'ok' | 'respaldo' | 'error';
+
+interface PdfActual {
+  pais: string;
+  info: PdfMensualInfo;
+  version: string;
+  blobUrl: string | null;
+  estado: PdfEstado;
 }
 
 @Component({
@@ -1505,23 +1515,39 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
   readonly empresaStore = inject(EmpresaStore);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly pdfAbreviaturas = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-  private pdfObjectUrl: string | null = null;
   private readonly pdfRespaldo = 'assets/pdf-vivienda-nov2026.pdf';
-  pdfInfo = signal<PdfMensualInfo>({ existe: false });
-  pdfUrl = signal<SafeResourceUrl | null>(null);
-  pdfDescargaUrl = signal<string>('');
-  pdfCargando = signal(false);
+  private pdfSincronizando = false;
+  private pdfPendiente = false;
+  private pdfSub: Subscription | null = null;
+  private pdfInterval: ReturnType<typeof setInterval> | null = null;
+  private pdfAvisoTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onPdfVisibilidad = () => {
+    if (document.visibilityState === 'visible') this.sincronizarPdf();
+  };
+  private readonly onPdfFoco = () => this.sincronizarPdf();
+
+  pdfActual = signal<PdfActual>({ pais: '', info: { existe: false }, version: '', blobUrl: null, estado: 'inicial' });
+  pdfAvisoActualizado = signal(false);
+  pdfModalAbierto = signal(false);
   pdfBotonEtiqueta = computed(() => {
-    const i = this.pdfInfo();
+    const i = this.pdfActual().info;
     return i.existe && i.mes && i.anio ? `${this.pdfAbreviaturas[i.mes - 1]}/${i.anio}` : 'NOV/2026';
   });
   pdfTitulo = computed(() => {
-    const i = this.pdfInfo();
+    const i = this.pdfActual().info;
     return i.existe && i.etiqueta ? i.etiqueta : 'Noviembre 2026';
   });
   pdfNombreDescarga = computed(() => {
-    const i = this.pdfInfo();
+    const i = this.pdfActual().info;
     return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda-Nov2026.pdf';
+  });
+  pdfDescargaUrl = computed(() => {
+    const a = this.pdfActual();
+    return a.estado === 'ok' ? a.blobUrl : a.estado === 'respaldo' ? this.pdfRespaldo : null;
+  });
+  pdfVisorUrl = computed<SafeResourceUrl | null>(() => {
+    const url = this.pdfDescargaUrl();
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#navpanes=0`) : null;
   });
 
   readonly clienteStore = inject(ClienteStore);
@@ -1660,7 +1686,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.loadLegacyBudgetList();
     this.initSession();
     this.cargarMensajeDashboard();
-    this.cargarPdfInfo();
+    this.iniciarSincronizacionPdf();
     // this.suscribirMensajePublico(); // SSE reemplazado por polling
     this.iniciarPollingMensaje();
     this.iniciarDemoOnboarding();
@@ -3042,6 +3068,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.destroy$.complete();
     // this.publicEventSource?.close(); // SSE reemplazado por polling
     if (this.mensajeInterval) clearInterval(this.mensajeInterval);
+    this.detenerSincronizacionPdf();
     if (this.expiryPollInterval) clearInterval(this.expiryPollInterval);
     if (this.premiumCtaTimer) {
       clearTimeout(this.premiumCtaTimer);
@@ -5142,17 +5169,82 @@ calcularCostoTotal(): number {
     return localStorage.getItem('demoPais') || 'Argentina';
   }
 
-  private cargarPdfInfo(): void {
-    this.adminService.getPdfMensual(this.paisParaPdf()).subscribe(info => this.pdfInfo.set(info));
+  private iniciarSincronizacionPdf(): void {
+    this.sincronizarPdf();
+    this.pdfInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') this.sincronizarPdf();
+    }, 30_000);
+    document.addEventListener('visibilitychange', this.onPdfVisibilidad);
+    window.addEventListener('focus', this.onPdfFoco);
   }
 
-  private liberarPdf(): void {
-    if (this.pdfObjectUrl) {
-      URL.revokeObjectURL(this.pdfObjectUrl);
-      this.pdfObjectUrl = null;
+  private detenerSincronizacionPdf(): void {
+    if (this.pdfInterval) clearInterval(this.pdfInterval);
+    this.pdfInterval = null;
+    this.pdfSub?.unsubscribe();
+    if (this.pdfAvisoTimer) clearTimeout(this.pdfAvisoTimer);
+    document.removeEventListener('visibilitychange', this.onPdfVisibilidad);
+    window.removeEventListener('focus', this.onPdfFoco);
+    const url = this.pdfActual().blobUrl;
+    if (url) URL.revokeObjectURL(url);
+  }
+
+  private sincronizarPdf(forzar = false): void {
+    if (this.pdfSincronizando && !forzar) {
+      this.pdfPendiente = true;
+      return;
     }
-    this.pdfUrl.set(null);
-    this.pdfDescargaUrl.set('');
+    this.pdfSub?.unsubscribe();
+    const pais = this.paisParaPdf();
+    this.pdfSincronizando = true;
+    this.pdfSub = this.adminService.consultarPdfMensual(pais).pipe(
+      switchMap(info => {
+        const actual = this.pdfActual();
+        if (!info.existe) {
+          return of({ info, version: '', blob: null as Blob | null });
+        }
+        const version = info.actualizadoEn ?? '';
+        if (!forzar && actual.estado === 'ok' && actual.pais === pais && actual.version === version) {
+          return of(null);
+        }
+        return this.adminService.descargarPdfMensual(pais, version).pipe(map(blob => ({ info, version, blob: blob as Blob | null })));
+      }),
+      finalize(() => {
+        this.pdfSincronizando = false;
+        if (this.pdfPendiente) {
+          this.pdfPendiente = false;
+          setTimeout(() => this.sincronizarPdf(), 0);
+        }
+      })
+    ).subscribe({
+      next: res => {
+        if (res) this.aplicarPdf(pais, res.info, res.version, res.blob);
+      },
+      error: err => {
+        console.warn('[PDF mensual] No se pudo sincronizar', err);
+        if (this.pdfActual().estado !== 'ok' && this.pdfActual().estado !== 'respaldo') {
+          this.pdfActual.update(a => ({ ...a, estado: 'error' }));
+        }
+      }
+    });
+  }
+
+  private aplicarPdf(pais: string, info: PdfMensualInfo, version: string, blob: Blob | null): void {
+    const anterior = this.pdfActual();
+    const blobUrl = blob ? URL.createObjectURL(blob) : null;
+    this.pdfActual.set({ pais, info, version, blobUrl, estado: blob ? 'ok' : 'respaldo' });
+    if (anterior.blobUrl) URL.revokeObjectURL(anterior.blobUrl);
+    const modalAbierto = document.getElementById('pdfViviendaModal')?.classList.contains('show');
+    if (modalAbierto && anterior.version && anterior.version !== version) {
+      this.pdfAvisoActualizado.set(true);
+      if (this.pdfAvisoTimer) clearTimeout(this.pdfAvisoTimer);
+      this.pdfAvisoTimer = setTimeout(() => this.pdfAvisoActualizado.set(false), 4000);
+    }
+  }
+
+  reintentarPdf(): void {
+    this.pdfActual.update(a => ({ ...a, estado: 'cargando' }));
+    this.sincronizarPdf(true);
   }
 
   abrirPdfVivienda() {
@@ -5165,33 +5257,15 @@ calcularCostoTotal(): number {
     }
     const modal = document.getElementById('pdfViviendaModal');
     if (!modal) return;
-    this.liberarPdf();
-    this.pdfCargando.set(true);
+    const estado = this.pdfActual().estado;
+    if (estado === 'inicial' || estado === 'error') {
+      this.reintentarPdf();
+    } else {
+      this.sincronizarPdf();
+    }
+    this.pdfModalAbierto.set(true);
+    modal.addEventListener('hidden.bs.modal', () => this.pdfModalAbierto.set(false), { once: true });
     new (window as any).bootstrap.Modal(modal).show();
-    modal.addEventListener('hidden.bs.modal', () => this.liberarPdf(), { once: true });
-    this.adminService.getPdfMensual(this.paisParaPdf()).pipe(
-      switchMap(info => {
-        this.pdfInfo.set(info);
-        return info.existe ? this.adminService.descargarPdfMensual(this.paisParaPdf()) : of<Blob | null>(null);
-      })
-    ).subscribe({
-      next: blob => {
-        this.pdfCargando.set(false);
-        if (blob) {
-          this.pdfObjectUrl = URL.createObjectURL(blob);
-          this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfObjectUrl}#navpanes=0`));
-          this.pdfDescargaUrl.set(this.pdfObjectUrl);
-        } else {
-          this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfRespaldo}#navpanes=0`));
-          this.pdfDescargaUrl.set(this.pdfRespaldo);
-        }
-      },
-      error: () => {
-        this.pdfCargando.set(false);
-        this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.pdfRespaldo}#navpanes=0`));
-        this.pdfDescargaUrl.set(this.pdfRespaldo);
-      }
-    });
   }
 
   abrirGoogleSheets2() {

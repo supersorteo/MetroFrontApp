@@ -227,8 +227,15 @@ export class AdminService {
     );
   }
 
-  descargarPdfMensual(pais: string): Observable<Blob> {
-    return this.http.get(`${API_URL}/pais/${pais}/pdf-mensual/archivo`, { responseType: 'blob' });
+  consultarPdfMensual(pais: string): Observable<PdfMensualInfo> {
+    return this.http.get<PdfMensualInfo>(`${API_URL}/pais/${pais}/pdf-mensual`);
+  }
+
+  descargarPdfMensual(pais: string, version: string): Observable<Blob> {
+    return this.http.get(`${API_URL}/pais/${pais}/pdf-mensual/archivo`, {
+      params: { v: version },
+      responseType: 'blob'
+    });
   }
 
   subirPdfMensual(id: string, file: File, mes: number, anio: number): Observable<PdfMensualInfo> {
