@@ -5200,7 +5200,7 @@ calcularCostoTotal(): number {
     this.pdfSub = this.adminService.consultarPdfMensual(pais).pipe(
       switchMap(info => {
         const actual = this.pdfActual();
-        if (!info.existe) {
+        if (!info.existe || this.trialMode) {
           return of({ info, version: '', blob: null as Blob | null });
         }
         const version = info.actualizadoEn ?? '';
