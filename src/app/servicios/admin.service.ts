@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { API_BASE_URL } from '../core/api/api.config';
 import { countryAdminKey } from '../core/country/country.util';
+import { ADMIN_SESSION_KEY, getAdminToken } from '../core/auth/admin-session.util';
 
 export type AdminCountry = 'argentina' | 'uruguay' | 'colombia';
 
@@ -12,8 +13,8 @@ export interface Admin {
   pais: AdminCountry;
   nombre: string;
   username: string;
-  password: string;
   flag: string;
+  token?: string;
 }
 
 export interface AdminLoginResult {
@@ -47,8 +48,18 @@ export interface AdminMembershipLimits {
   precioVerif12mUsd: number | null;
 }
 
-const SESSION_KEY = 'metro_admin_session';
+const SESSION_KEY = ADMIN_SESSION_KEY;
 const RETURN_URL_KEY = 'metro_admin_return_url';
+export interface PdfMensualInfo {
+  existe: boolean;
+  mes?: number;
+  anio?: number;
+  etiqueta?: string;
+  nombreArchivo?: string;
+  tamano?: number;
+  actualizadoEn?: string;
+}
+
 const API_URL = `${API_BASE_URL}/admin-panel`;
 
 @Injectable({ providedIn: 'root' })
@@ -72,6 +83,10 @@ export class AdminService {
   }
 
   isLoggedIn(): boolean {
+    if (getAdminToken() === null) {
+      localStorage.removeItem(SESSION_KEY);
+      return false;
+    }
     return this.getCurrentAdmin() !== null;
   }
 
@@ -160,13 +175,13 @@ export class AdminService {
     );
   }
 
-  updateAdmin(id: string, changes: Partial<Pick<Admin, 'nombre' | 'username' | 'password'>>): Observable<Admin | null> {
+  updateAdmin(id: string, changes: { nombre?: string; username?: string; password?: string; currentPassword?: string }): Observable<Admin | null> {
     return this.http.put<Admin>(`${API_URL}/${id}`, changes).pipe(
       tap(updated => {
         if (updated) {
           const current = this.getCurrentAdmin();
           if (current?.id === id) {
-            localStorage.setItem(SESSION_KEY, JSON.stringify(this.normalizeAdmin(updated)));
+            localStorage.setItem(SESSION_KEY, JSON.stringify(this.normalizeAdmin({ ...updated, token: current.token })));
           }
         }
       }),
@@ -204,6 +219,38 @@ export class AdminService {
       map(() => true),
       catchError(() => of(false))
     );
+  }
+
+  getPdfMensual(pais: string): Observable<PdfMensualInfo> {
+    return this.http.get<PdfMensualInfo>(`${API_URL}/pais/${pais}/pdf-mensual`).pipe(
+      catchError(() => of({ existe: false }))
+    );
+  }
+
+  consultarPdfMensual(pais: string): Observable<PdfMensualInfo> {
+    return this.http.get<PdfMensualInfo>(`${API_URL}/pais/${pais}/pdf-mensual`);
+  }
+
+  urlPdfMensual(pais: string, version: string): string {
+    return `${API_URL}/pais/${pais}/pdf-mensual/archivo?v=${encodeURIComponent(version)}`;
+  }
+
+  datosPdfMensual(pais: string): Observable<Uint8Array> {
+    return this.http.get<{ contenido: string }>(`${API_URL}/pais/${pais}/pdf-mensual/datos`).pipe(
+      map(r => Uint8Array.from(atob(r.contenido), c => c.charCodeAt(0)))
+    );
+  }
+
+  subirPdfMensual(id: string, file: File, mes: number, anio: number): Observable<PdfMensualInfo> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mes', String(mes));
+    form.append('anio', String(anio));
+    return this.http.put<PdfMensualInfo>(`${API_URL}/${id}/pdf-mensual`, form);
+  }
+
+  borrarPdfMensual(id: string): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/${id}/pdf-mensual`);
   }
 
 }

@@ -609,7 +609,7 @@ export class DatosDeTareasComponent implements OnInit {
   }
 
   // ============ DESCARGA HTML ============
-  descargarHTML(): void {
+  async descargarHTML(): Promise<void> {
     const exportElement = document.getElementById('export-presupuesto');
     if (!exportElement) {
       this.appToast.error('No se encontró el contenido del presupuesto para exportar.', 'Error');
@@ -620,7 +620,9 @@ export class DatosDeTareasComponent implements OnInit {
     // Exportar únicamente el presupuesto evita incluir componentes globales como ARCHI.
     const clone = exportElement.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('.no-print').forEach(el => el.remove());
+    if (this.tareasAgregadas.length) clone.querySelector('.empty-state')?.remove();
     this.replaceExportCardIcons(clone);
+    await this.embedExportImages(clone);
 
     const exportStyles = this.collectExportStyles();
     const exportOverrides = `
@@ -687,13 +689,42 @@ export class DatosDeTareasComponent implements OnInit {
     return Array.from(document.styleSheets)
       .map(styleSheet => {
         try {
-          return Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('\n');
+          const base = styleSheet.href || document.baseURI;
+          return Array.from(styleSheet.cssRules)
+            .map(rule => rule.cssText.replace(/url\("(?!data:|https?:|#)([^"]+)"\)/g,
+              (_, path) => `url("${new URL(path, base).href}")`))
+            .join('\n');
         } catch {
           return '';
         }
       })
       .filter(Boolean)
       .join('\n');
+  }
+
+  // El archivo descargado se abre desde disco: las rutas relativas dejan de existir
+  private async embedExportImages(root: HTMLElement): Promise<void> {
+    await Promise.all(Array.from(root.querySelectorAll('img')).map(async img => {
+      const source = img.getAttribute('src');
+      if (!source || source.startsWith('data:')) return;
+      const absolute = new URL(source, document.baseURI).href;
+      try {
+        const response = await fetch(absolute);
+        if (!response.ok) throw new Error(String(response.status));
+        img.setAttribute('src', await this.toDataUrl(await response.blob()));
+      } catch {
+        img.setAttribute('src', absolute);
+      }
+    }));
+  }
+
+  private toDataUrl(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
   }
 
   private replaceExportCardIcons(root: HTMLElement): void {
@@ -708,6 +739,7 @@ export class DatosDeTareasComponent implements OnInit {
       'fa-calculator': '<rect x="3" y="1" width="10" height="14" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="5" y="3" width="6" height="2" rx=".3"/><path d="M5 7h1v1H5zm2 0h1v1H7zm2 0h1v1H9zM5 9h1v1H5zm2 0h1v1H7zm2 0h1v1H9zM5 11h1v1H5zm2 0h1v1H7zm2 0h1v1H9z"/>',
       'fa-sticky-note': '<path d="M5 0h6a2 2 0 0 1 2 2v8.586L9.586 14H5a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2m0 1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4v-3a1 1 0 0 1 1-1h3V2a1 1 0 0 0-1-1z"/>',
       'fa-globe': '<path d="M8 16a8 8 0 1 0 0-16 8 8 0 0 0 0 16M1 8h14M8 1c2 2.2 2 11.8 0 14M8 1C6 3.2 6 12.8 8 15" fill="none" stroke="currentColor" stroke-width="1"/>',
+      'bi-patch-check-fill': '<path d="M10.067.87a2.89 2.89 0 0 0-4.134 0l-.622.638-.89-.011a2.89 2.89 0 0 0-2.924 2.924l.01.89-.636.622a2.89 2.89 0 0 0 0 4.134l.637.622-.011.89a2.89 2.89 0 0 0 2.924 2.924l.89-.01.622.636a2.89 2.89 0 0 0 4.134 0l.622-.637.89.011a2.89 2.89 0 0 0 2.924-2.924l-.01-.89.636-.622a2.89 2.89 0 0 0 0-4.134l-.637-.622.011-.89a2.89 2.89 0 0 0-2.924-2.924l-.89.01zm.287 5.984-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7 8.793l2.646-2.647a.5.5 0 0 1 .708.708"/>',
       'fa-user-tie': '<circle cx="8" cy="5" r="3"/><path d="M2 15a6 6 0 0 1 12 0z"/>',
       'bi-tiktok': '<path d="M9 0h2c.2 1.3.8 2.3 2.2 3.2.6.4 1.2.6 1.8.7v2c-1.2 0-2.3-.4-3.2-1.1V11a5 5 0 1 1-5-5v2a3 3 0 1 0 3 3z"/>',
       'bi-instagram': '<path d="M5 0C2.2 0 0 2.2 0 5v6c0 2.8 2.2 5 5 5h6c2.8 0 5-2.2 5-5V5c0-2.8-2.2-5-5-5zm0 1h6c2.2 0 4 1.8 4 4v6c0 2.2-1.8 4-4 4H5c-2.2 0-4-1.8-4-4V5c0-2.2 1.8-4 4-4m6.5 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8m0 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6"/>',

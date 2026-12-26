@@ -17,6 +17,11 @@ export const routes: Routes = [
     canActivate: [AuthLoggedGuard]
   },
   {
+    path: 'owner',
+    loadComponent: () =>
+      import('./componentes/owner-panel/owner-panel.component').then(m => m.OwnerPanelComponent)
+  },
+  {
     path: 'payment-result',
     loadComponent: () =>
       import('./componentes/payment-result/payment-result.component').then(m => m.PaymentResultComponent)
