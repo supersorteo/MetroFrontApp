@@ -1,12 +1,14 @@
 ﻿import { CommonModule } from '@angular/common';
-import { Component, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
+import { Component, AfterViewInit, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { UiDialogService } from '../../core/services/ui-dialog.service';
 import { AuthService, UserDataSummary } from '../../servicios/auth.service';
-import { Admin, AdminMembershipLimits, AdminService } from '../../servicios/admin.service';
+import { Admin, AdminMembershipLimits, AdminService, PdfMensualInfo } from '../../servicios/admin.service';
 import { EmpresaVerificacionService, VerificacionAdminDto } from '../../servicios/empresa-verificacion.service';
 import { Tarea, TareaService } from '../../servicios/tarea.service';
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
@@ -33,7 +35,7 @@ interface AccessCode {
 @Component({
   selector: 'app-generate-code',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgSelectModule],
   templateUrl: './generate-code.component.html',
   styleUrl: './generate-code.component.scss'
 })
@@ -50,6 +52,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   sortOrder: 'desc' | 'asc' = 'desc';
   filterTipo: '' | '3 meses' | '6 meses' | '12 meses' = '';
   filterEstado: '' | 'sin-cliente' | 'reservados' = '';
+  filterProvincia = '';
+  provinciaOptions: { provincia: string; count: number }[] = [];
   codeCount3 = 1;
   codeCount6 = 1;
   codeCount12 = 1;
@@ -116,10 +120,19 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   showMensajeModal = false;
   mensajeBurbujaEdit = '';
 
+  readonly meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  readonly aniosPdf = [new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1];
+  pdfInfo = signal<PdfMensualInfo>({ existe: false });
+  pdfArchivo = signal<File | null>(null);
+  pdfMes = signal(new Date().getMonth() + 1);
+  pdfAnio = signal(new Date().getFullYear());
+  pdfSubiendo = signal(false);
+
   totalCodes = 0;
   activeCodes = 0;
   expiredCodes = 0;
   unregisteredCodes = 0;
+  provinciaStats: { provincia: string; count: number; pct: number }[] = [];
 
   legacyCodes: LegacyCodeDTO[] = [];
   filteredLegacyCodes: LegacyCodeDTO[] = [];
@@ -194,6 +207,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   private timer: any;
   private sessionPollInterval: any;
   private adminEventSource: EventSource | null = null;
+  private adminEventTicket: Subscription | null = null;
+  private adminEventRetry: ReturnType<typeof setTimeout> | null = null;
   private preciosBuscarTimer: any;
 
   constructor(
@@ -249,6 +264,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sessionPollInterval = setInterval(() => this.loadActiveSessions(), 10000);
     this.subscribeToAdminEvents();
     this.cargarMensajeBurbuja();
+    this.cargarPdfMensual();
   }
 
   ngAfterViewInit(): void {
@@ -272,7 +288,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     document.removeEventListener('keydown', this._expiryKeyHandler);
     if (this.timer) clearInterval(this.timer);
     if (this.sessionPollInterval) clearInterval(this.sessionPollInterval);
-    this.adminEventSource?.close();
+    this.closeAdminEvents();
     if (this.preciosBuscarTimer) clearTimeout(this.preciosBuscarTimer);
     this.sectionObserver?.disconnect();
     this.restoreManifest();
@@ -297,8 +313,26 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private subscribeToAdminEvents(): void {
+    this.closeAdminEvents();
+    this.adminEventTicket = this.authService.getAdminEventSource().subscribe({
+      next: source => this.listenToAdminEvents(source),
+      error: () => this.retryAdminEvents()
+    });
+  }
+
+  private closeAdminEvents(): void {
+    this.adminEventTicket?.unsubscribe();
+    if (this.adminEventRetry) clearTimeout(this.adminEventRetry);
     this.adminEventSource?.close();
-    this.adminEventSource = this.authService.getAdminEventSource();
+    this.adminEventSource = null;
+  }
+
+  private retryAdminEvents(): void {
+    this.adminEventRetry = setTimeout(() => this.subscribeToAdminEvents(), 5000);
+  }
+
+  private listenToAdminEvents(source: EventSource): void {
+    this.adminEventSource = source;
     this.adminEventSource.addEventListener('code-registered', (event: MessageEvent) => {
       const data = JSON.parse(event.data);
       if (data.pais.toLowerCase() === this.admin.pais.toLowerCase()) {
@@ -330,8 +364,8 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
     this.adminEventSource.onerror = () => {
-      this.adminEventSource?.close();
-      setTimeout(() => this.subscribeToAdminEvents(), 5000);
+      this.closeAdminEvents();
+      this.retryAdminEvents();
     };
   }
 
@@ -385,6 +419,10 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       result = result.filter(c => !!c.email);
     }
 
+    if (this.filterProvincia) {
+      result = result.filter(c => (c.provincia?.trim() || 'Sin provincia') === this.filterProvincia);
+    }
+
     result.sort((a, b) => {
       const dA = new Date(a.fechaRegistro ?? a.fechaVencimiento ?? 0).getTime();
       const dB = new Date(b.fechaRegistro ?? b.fechaVencimiento ?? 0).getTime();
@@ -415,6 +453,18 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
       const exp = new Date(c.fechaVencimiento).getTime();
       return !isNaN(exp) && exp <= now;
     }).length;
+
+    const registrados = this.codes.filter(c => !!c.email);
+    const map = new Map<string, number>();
+    for (const c of registrados) {
+      const key = c.provincia?.trim() || 'Sin provincia';
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    const total = registrados.length || 1;
+    this.provinciaStats = [...map.entries()]
+      .map(([provincia, count]) => ({ provincia, count, pct: Math.round((count / total) * 100) }))
+      .sort((a, b) => b.count - a.count);
+    this.provinciaOptions = this.provinciaStats.map(s => ({ provincia: s.provincia, count: s.count }));
   }
 
   filterCodes(): void {
@@ -631,7 +681,7 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   openEditAdmin(): void {
     this.editAdminNombre = this.admin.nombre;
     this.editAdminUsername = this.admin.username;
-    this.editAdminPassword = this.admin.password;
+    this.editAdminPassword = '';
     this.editAdminPasswordNew = '';
     this.editAdminError = '';
     this.showEditAdminPanel = true;
@@ -650,6 +700,73 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
   cargarMensajeBurbuja(): void {
     this.adminService.getMensajeBurbuja(this.admin.pais).subscribe(msg => {
       this.mensajeBurbuja = msg;
+    });
+  }
+
+  cargarPdfMensual(): void {
+    this.adminService.getPdfMensual(this.admin.pais).subscribe(info => {
+      this.pdfInfo.set(info);
+      if (info.existe && info.mes && info.anio) {
+        this.pdfMes.set(info.mes);
+        this.pdfAnio.set(info.anio);
+      }
+    });
+  }
+
+  onPdfSeleccionado(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    if (!file) {
+      this.pdfArchivo.set(null);
+      return;
+    }
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      this.uiDialog.warning({ title: 'Archivo no válido', text: 'Seleccioná un archivo PDF.' });
+      input.value = '';
+      this.pdfArchivo.set(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.uiDialog.warning({ title: 'Archivo muy pesado', text: 'El PDF no puede superar los 5 MB.' });
+      input.value = '';
+      this.pdfArchivo.set(null);
+      return;
+    }
+    this.pdfArchivo.set(file);
+  }
+
+  subirPdfMensual(): void {
+    const file = this.pdfArchivo();
+    if (!file) {
+      this.uiDialog.warning({ title: 'Falta el archivo', text: 'Seleccioná el PDF que querés subir.' });
+      return;
+    }
+    this.pdfSubiendo.set(true);
+    this.adminService.subirPdfMensual(this.admin.id, file, this.pdfMes(), this.pdfAnio()).subscribe({
+      next: info => {
+        this.pdfSubiendo.set(false);
+        this.pdfInfo.set(info);
+        this.pdfArchivo.set(null);
+        const input = document.getElementById('pdfMensualInput') as HTMLInputElement | null;
+        if (input) input.value = '';
+        this.uiDialog.success({ title: 'PDF publicado', text: `Los usuarios ya ven el PDF de ${info.etiqueta}.` });
+      },
+      error: err => {
+        this.pdfSubiendo.set(false);
+        this.uiDialog.error({ title: 'No se pudo subir', text: err?.error?.error || 'No se pudo subir el PDF. Intentá de nuevo.' });
+      }
+    });
+  }
+
+  async eliminarPdfMensual(): Promise<void> {
+    const ok = await this.uiDialog.confirmDelete('el PDF del mes', 'Los usuarios dejarán de ver el PDF de tu país hasta que subas uno nuevo.');
+    if (!ok) return;
+    this.adminService.borrarPdfMensual(this.admin.id).subscribe({
+      next: () => {
+        this.pdfInfo.set({ existe: false });
+        this.uiDialog.success({ title: 'Eliminado', text: 'El PDF del mes fue eliminado.' });
+      },
+      error: () => this.uiDialog.error({ title: 'Error', text: 'No se pudo eliminar el PDF.' })
     });
   }
 
@@ -1012,16 +1129,18 @@ export class GenerateCodeComponent implements OnInit, AfterViewInit, OnDestroy {
     });
     if (!confirmed) return;
 
-    const newPass = this.editAdminPasswordNew.trim() || this.editAdminPassword;
     this.adminService.updateAdmin(this.admin.id, {
       nombre: this.editAdminNombre,
       username: this.editAdminUsername,
-      password: newPass
+      password: this.editAdminPasswordNew.trim() || undefined,
+      currentPassword: this.editAdminPassword
     }).subscribe(updated => {
       if (!updated) {
-        this.editAdminError = 'Error al guardar cambios.';
+        this.editAdminError = 'No se pudo guardar. Verificá que la contraseña actual sea correcta.';
         return;
       }
+      this.editAdminPassword = '';
+      this.editAdminPasswordNew = '';
       this.admin = this.adminService.getCurrentAdmin()!;
       this.uiDialog.success({ title: 'Perfil actualizado', text: 'Los cambios del perfil fueron guardados correctamente.' });
       this.showEditAdminPanel = false;

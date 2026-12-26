@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { AssetUrlPipe } from '../../pipes/asset-url.pipe';
 import { NgSelectModule } from '@ng-select/ng-select';
-import { Component, ElementRef, OnDestroy, OnInit, Renderer2, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, Renderer2, ViewChild, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { AccessCodeService } from '../../servicios/access-code.service';
@@ -58,12 +58,16 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   password: string = '';
   isContentVisible: boolean = false;
-  loginStep: 'home' | 'login' | 'join' | 'register' | 'checkout' | 'adminCountry' | 'adminLogin' | 'demoCountry' | 'legacyRegister' | 'reactivate' = 'home';
+  loginStep: 'home' | 'login' | 'join' | 'register' | 'checkout' | 'adminCountry' | 'adminLogin' | 'demoCountry' | 'legacyRegister' | 'reactivate' | 'recover' = 'home';
   isAdminPwaSession = false;
   legacyData: LegacyCodeDTO | null = null;
   expiredCode: string = '';
   reactivateNewCode: string = '';
   reactivateEmail: string = '';
+  recoverEmail = signal('');
+  recoverTouched = signal(false);
+  recoverLoading = signal(false);
+  recoverEmailValid = computed(() => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.recoverEmail().trim()));
   websiteUrl: string = "https://wa.link/9lbeyq";
 
   errorMessage: string = '';
@@ -455,6 +459,58 @@ registerLegacy(): void {
       error: (err) => {
         const msg = err?.message || 'No se pudo reactivar la sesión.';
         this.uiDialog.error({ title: 'Error', text: msg });
+      }
+    });
+  }
+
+  openRecover(): void {
+    this.recoverEmail.set('');
+    this.recoverTouched.set(false);
+    this.loginStep = 'recover';
+  }
+
+  recoverCode(): void {
+    this.recoverTouched.set(true);
+    if (!this.recoverEmailValid()) return;
+    if (!navigator.onLine) {
+      this.uiDialog.error({ title: 'Sin conexión', text: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.' });
+      return;
+    }
+    this.recoverLoading.set(true);
+    this.authService.recoverCode(this.recoverEmail().trim()).subscribe({
+      next: (res) => {
+        this.recoverLoading.set(false);
+        this.code = res.code;
+        this.loginStep = 'login';
+        if (res.vencido) {
+          this.uiDialog.info({ title: 'Código vencido', text: 'Encontramos tu código y lo cargamos, pero está vencido. Para renovarlo escribinos por WhatsApp.' });
+        } else {
+          this.uiDialog.success({ title: 'Código cargado', text: 'Tocá ENTRAR para ingresar.' });
+        }
+      },
+      error: (err) => {
+        this.recoverLoading.set(false);
+        const status = err?.status;
+        const serverText = extractApiErrorMessage(err, '');
+        if (status === 0 || !navigator.onLine) {
+          this.uiDialog.error({ title: 'Sin conexión', text: 'No pudimos conectar con el servidor. Revisá tu conexión e intentá de nuevo.' });
+        } else if (status === 429) {
+          const secs = Number(err?.error?.retryAfterSeconds);
+          const text = secs > 0
+            ? `Hiciste demasiados intentos. Probá de nuevo en ${Math.ceil(secs / 60)} ${Math.ceil(secs / 60) === 1 ? 'minuto' : 'minutos'}.`
+            : (serverText || 'Hiciste demasiados intentos. Probá de nuevo en unos minutos.');
+          this.uiDialog.error({ title: 'Demasiados intentos', text });
+        } else if (status === 404) {
+          this.uiDialog.error({ title: 'Correo no registrado', text: serverText || 'Ese correo no está registrado en METRO.' });
+        } else if (status === 403) {
+          this.uiDialog.error({ title: 'Código desactivado', text: serverText || 'Tu código está desactivado. Contactá al administrador por WhatsApp.' });
+        } else if (status === 400) {
+          this.uiDialog.error({ title: 'Correo inválido', text: serverText || 'Ingresá un correo válido (ejemplo: nombre@dominio.com).' });
+        } else if (status >= 500) {
+          this.uiDialog.error({ title: 'Problema del servidor', text: 'Tuvimos un problema de nuestro lado. Intentá de nuevo en unos minutos.' });
+        } else {
+          this.uiDialog.error({ title: 'No se pudo recuperar', text: serverText || 'No se pudo recuperar el código. Intentá de nuevo.' });
+        }
       }
     });
   }

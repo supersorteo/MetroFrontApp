@@ -126,6 +126,10 @@
         <i class="bi bi-box-arrow-in-right me-2"></i>ENTRAR
       </button>
 
+      <button type="button" class="btn btn-link w-100 mb-2 login-btn--link" (click)="openRecover()">
+        <i class="bi bi-key me-1"></i>¿Olvidaste tu código?
+      </button>
+
       <div class="login-divider"><span>Solo para usuarios que ya tuvieron código de acceso</span></div>
 
       <button type="button" class="btn btn-outline-primary w-100 mb-2 login-btn" (click)="enterRegisterStep()">
@@ -373,6 +377,44 @@
     </div>
 
   </div>
+
+  <!-- ══════════════════════════════════════
+       PASO RECOVER: recuperar código con el correo
+  ══════════════════════════════════════ -->
+  @if (loginStep === 'recover') {
+  <div class="login-step login-step--form">
+
+    <button class="login-back" (click)="loginStep = 'login'">
+      <i class="bi bi-arrow-left"></i> Volver
+    </button>
+
+    <div class="login-form-card login-form-card--wide">
+      <div class="login-form-card__icon"><i class="bi bi-key"></i></div>
+      <h3 class="login-form-card__title">Recuperar mi código</h3>
+      <p class="login-form-card__sub">Ingresá el correo con el que te registraste y cargamos tu código en el formulario.</p>
+
+      <div class="lf-field">
+        <label class="lf-label" for="recoverEmail">Tu email registrado</label>
+        <input id="recoverEmail" type="email" class="form-control login-input-field" autocomplete="email"
+               [class.is-invalid]="recoverTouched() && !recoverEmailValid()"
+               [value]="recoverEmail()" (input)="recoverEmail.set($any($event.target).value)"
+               (blur)="recoverTouched.set(true)" (keyup.enter)="recoverCode()"
+               placeholder="tu@email.com" name="recoverEmail">
+        @if (recoverTouched() && !recoverEmailValid()) {
+          <div class="lf-hint text-danger">Ingresá un correo válido</div>
+        }
+      </div>
+
+      <div class="lf-actions">
+        <button type="button" class="btn login-btn-secondary" (click)="loginStep = 'login'">Cancelar</button>
+        <button type="button" class="btn login-btn-primary-full" [disabled]="recoverLoading()" (click)="recoverCode()">
+          <i class="bi bi-key me-2"></i>{{ recoverLoading() ? 'Buscando…' : 'Recuperar' }}
+        </button>
+      </div>
+    </div>
+
+  </div>
+  }
 
   <!-- ══════════════════════════════════════
        PASO REACTIVATE: código vencido → nuevo código

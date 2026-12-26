@@ -56,6 +56,29 @@
       </div>
     </div>
 
+    <!-- ── Distribución por provincia (desactivado) ─
+    @if (provinciaStats.length > 0) {
+      <div class="prov-stats-card">
+        <h6 class="prov-stats-card__title">
+          <i class="bi bi-bar-chart-fill"></i> Distribución por provincia
+        </h6>
+        <div class="prov-stats-table">
+          @for (item of provinciaStats; track item.provincia; let i = $index) {
+            <div class="prov-row" [class.prov-row--top]="i < 3">
+              <span class="prov-row__rank">#{{ i + 1 }}</span>
+              <span class="prov-row__name">{{ item.provincia }}</span>
+              <div class="prov-row__bar-wrap">
+                <div class="prov-row__bar" [style.width.%]="item.pct"></div>
+              </div>
+              <span class="prov-row__count">{{ item.count }}</span>
+              <span class="prov-row__pct">{{ item.pct }}%</span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+    ──────────────────────────────────────────────── -->
+
     <!-- ── Generate buttons ─────────────────────── -->
         <div class="admin-table-section limits-section" id="sec-limits">
       <div class="admin-table-header limits-section__header">
@@ -268,6 +291,26 @@
           <button class="filter-chip chip--pending" [class.active]="filterEstado === 'sin-cliente'" (click)="filterEstado = 'sin-cliente'; applyFilter()">Sin cliente</button>
           <button class="filter-chip chip--reserved" [class.active]="filterEstado === 'reservados'" (click)="filterEstado = 'reservados'; applyFilter()">Reservados</button>
         </div>
+        @if (provinciaOptions.length > 0) {
+          <div class="filter-group filter-group--select">
+            <span class="filter-label">Provincia</span>
+            <ng-select
+              class="prov-ng-select"
+              [items]="provinciaOptions"
+              bindLabel="provincia"
+              bindValue="provincia"
+              [(ngModel)]="filterProvincia"
+              (change)="applyFilter()"
+              placeholder="Todas ({{ totalCodes - unregisteredCodes }})"
+              [clearable]="true"
+              [searchable]="false">
+              <ng-template ng-option-tmp let-item="item">
+                <span>{{ item.provincia }}</span>
+                <span class="ng-opt-count">{{ item.count }}</span>
+              </ng-template>
+            </ng-select>
+          </div>
+        }
       </div>
 
       <div class="admin-table-wrap">
@@ -611,6 +654,60 @@
               <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/>
             </svg>
             Editar mensaje
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PDF del mes ──────────────────────────────── -->
+    <div class="admin-table-section" id="sec-pdf-mensual">
+      <div class="admin-table-header">
+        <h2 class="admin-section-title">PDF del mes</h2>
+      </div>
+      <div class="msg-card pdf-card">
+        <div class="pdf-card__status">
+          @if (pdfInfo().existe) {
+            <i class="bi bi-file-earmark-pdf-fill pdf-card__icon"></i>
+            <div class="pdf-card__info">
+              <strong>{{ pdfInfo().etiqueta }}</strong>
+              <span>{{ pdfInfo().nombreArchivo }} · {{ ((pdfInfo().tamano || 0) / 1024) | number:'1.0-0' }} KB</span>
+            </div>
+            <button type="button" class="pdf-card__delete" (click)="eliminarPdfMensual()">Eliminar</button>
+          } @else {
+            <i class="bi bi-file-earmark-x pdf-card__icon pdf-card__icon--off"></i>
+            <div class="pdf-card__info">
+              <strong>Sin PDF cargado</strong>
+              <span>Los usuarios de {{ admin.pais | titlecase }} no verán el botón hasta que subas un PDF.</span>
+            </div>
+          }
+        </div>
+        <div class="pdf-card__form">
+          <div class="pdf-card__field">
+            <label class="at-label" for="pdfMes">Mes</label>
+            <select id="pdfMes" class="pdf-card__select" [ngModel]="pdfMes()" (ngModelChange)="pdfMes.set(+$event)">
+              @for (m of meses; track $index) {
+                <option [value]="$index + 1">{{ m }}</option>
+              }
+            </select>
+          </div>
+          <div class="pdf-card__field">
+            <label class="at-label" for="pdfAnio">Año</label>
+            <select id="pdfAnio" class="pdf-card__select" [ngModel]="pdfAnio()" (ngModelChange)="pdfAnio.set(+$event)">
+              @for (a of aniosPdf; track a) {
+                <option [value]="a">{{ a }}</option>
+              }
+            </select>
+          </div>
+          <div class="pdf-card__field pdf-card__field--file">
+            <label class="at-label" for="pdfMensualInput">Archivo PDF (máx. 5 MB)</label>
+            <input id="pdfMensualInput" type="file" accept="application/pdf,.pdf" class="pdf-card__file" (change)="onPdfSeleccionado($event)">
+          </div>
+        </div>
+        <div class="msg-card__footer">
+          <span class="msg-card__hint">El botón del dashboard muestra el mes que elijas. Subir uno nuevo reemplaza al anterior.</span>
+          <button type="button" class="at-modal__btn at-modal__btn--save msg-card__edit-btn"
+                  [disabled]="pdfSubiendo() || !pdfArchivo()" (click)="subirPdfMensual()">
+            {{ pdfSubiendo() ? 'Subiendo…' : 'Subir PDF' }}
           </button>
         </div>
       </div>

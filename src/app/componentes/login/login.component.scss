@@ -1382,3 +1382,12 @@
     text-transform: uppercase;
   }
 }
+
+.login-btn--link {
+  color: rgba(15,28,63,0.65);
+  font-size: 0.88rem;
+  text-decoration: underline;
+  padding: 6px 0;
+
+  &:hover { color: rgba(15,28,63,0.95); }
+}

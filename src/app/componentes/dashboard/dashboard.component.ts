@@ -1,8 +1,8 @@
 ﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject } from '@angular/core';
-import { interval, lastValueFrom, Subject } from 'rxjs';
-import { switchMap, takeUntil } from 'rxjs/operators';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, AfterViewInit, HostListener, effect, inject, ChangeDetectorRef, signal, computed } from '@angular/core';
+import { interval, lastValueFrom, of, Subject, Subscription } from 'rxjs';
+import { finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AuthService } from '../../servicios/auth.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -32,11 +32,14 @@ import { PresupuestoStore } from '../../stores/presupuesto.store';
 import { TareaPersonalizadaService, TareaPersonalizada } from '../../servicios/tarea-personalizada.service';
 import { AppToastService } from '../../servicios/app-toast.service';
 import { MembershipLimits, MembershipLimitsService } from '../../servicios/membership-limits.service';
-import { AdminService } from '../../servicios/admin.service';
+import { PdfVisorComponent } from '../pdf-visor/pdf-visor.component';
+import { AdminService, PdfMensualInfo } from '../../servicios/admin.service';
+
 import { AjustePrecioService } from '../../servicios/ajuste-precio.service';
 import { PrecioMaterial, PrecioMaterialService } from '../../servicios/precio-material.service';
 import { PHONE_COUNTRIES, PhoneCountry, validatePhone } from '../../core/utils/phone-validation.util';
 import { cleanCuit, diagnoseCuit, validateCuit } from '../../core/utils/cuit-validation.util';
+import { shrinkImageDataUrl } from '../../core/utils/image.util';
 import { AssetUrlPipe } from '../../pipes/asset-url.pipe';
 import {
   MembershipCheckoutSelection,
@@ -112,6 +115,15 @@ function cleanupBootstrapModals(): void {
   });
 }
 
+type PdfEstado = 'inicial' | 'cargando' | 'ok' | 'sin-pdf' | 'error';
+
+interface PdfActual {
+  pais: string;
+  info: PdfMensualInfo;
+  version: string;
+  estado: PdfEstado;
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -125,7 +137,8 @@ function cleanupBootstrapModals(): void {
     TerminosCondicionesComponent,
     MembershipModalComponent,
     EmpresaVerificacionModalComponent,
-    AssetUrlPipe
+    AssetUrlPipe,
+    PdfVisorComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
@@ -621,8 +634,69 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private verifModalSubs: { unsubscribe(): void }[] = [];
 
+  verifBenefitsSlide = 0;
+  mostrarTipVerificacion = false;
+
+  abrirBeneficiosVerificacion(): void {
+    const lista = document.getElementById('listaEmpresasModal');
+    const beneficios = document.getElementById('verifBenefitsModal');
+    if (!beneficios) return;
+
+    this.verifBenefitsSlide = 0;
+    beneficios.addEventListener('hidden.bs.modal', () => {
+      if (lista && !lista.classList.contains('show')) {
+        (bootstrap.Modal.getInstance(lista) || new bootstrap.Modal(lista)).show();
+      }
+    }, { once: true });
+
+    const mostrar = () => (bootstrap.Modal.getInstance(beneficios) || new bootstrap.Modal(beneficios)).show();
+    if (lista?.classList.contains('show')) {
+      lista.addEventListener('hidden.bs.modal', mostrar, { once: true });
+      bootstrap.Modal.getInstance(lista)?.hide();
+    } else {
+      mostrar();
+    }
+  }
+
+  moverBeneficiosVerificacion(direccion: number): void {
+    this.verifBenefitsSlide = Math.max(0, Math.min(3, this.verifBenefitsSlide + direccion));
+  }
+
+  elegirEmpresaParaVerificar(): void {
+    const lista = document.getElementById('listaEmpresasModal');
+    const beneficios = document.getElementById('verifBenefitsModal');
+    if (!lista || !beneficios) return;
+
+    const primeraVerificable = this.paginatedEmpresas.some(empresa =>
+      empresa.id !== undefined && (!empresa.verificacion?.status || this.cancelledVerifExpanded.has(empresa.id))
+    );
+    this.mostrarTipVerificacion = primeraVerificable;
+    if (primeraVerificable) {
+      lista.addEventListener('shown.bs.modal', () => {
+        this.mostrarTipVerificacion = true;
+      }, { once: true });
+    }
+
+    (bootstrap.Modal.getInstance(beneficios) || new bootstrap.Modal(beneficios)).hide();
+  }
+
+  esPrimeraEmpresaVerificable(empresaActual: Empresa): boolean {
+    const primera = this.paginatedEmpresas.find(empresa =>
+      empresa.id !== undefined && (!empresa.verificacion?.status || this.cancelledVerifExpanded.has(empresa.id))
+    );
+    return primera?.id === empresaActual.id;
+  }
+
   abrirVerificacion(empresa: Empresa, event: Event): void {
     event.stopPropagation();
+    if (this.trialMode) {
+      this.uiDialog.warning({
+        title: 'Solo disponible con código activo',
+        text: 'La verificación de empresas es exclusiva para usuarios registrados. Adquirí tu código.'
+      });
+      return;
+    }
+    this.mostrarTipVerificacion = false;
     if (!this.verificacionModal) return;
     this.verificacionModal.empresa = {
       id: empresa.id!,
@@ -863,6 +937,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   tareas: Tarea[] = [];
   tareasFiltradas: Tarea[] = [];
+  busquedaTareas = '';
+  filtroTarea = '';
+  filtroTareasDropdownOpen = false;
+  rubrosTareas: string[] = [];
+  categoriasTareas: string[] = [];
 
   mostrarTabla: boolean = false;
   showSavedBudgetsPanel: boolean = false;
@@ -1435,6 +1514,35 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
 
 
   readonly empresaStore = inject(EmpresaStore);
+  private readonly pdfAbreviaturas = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  private pdfSincronizando = false;
+  private pdfPendiente = false;
+  private pdfSub: Subscription | null = null;
+  private pdfInterval: ReturnType<typeof setInterval> | null = null;
+  private pdfAvisoTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onPdfVisibilidad = () => {
+    if (document.visibilityState === 'visible') this.sincronizarPdf();
+  };
+  private readonly onPdfFoco = () => this.sincronizarPdf();
+
+  pdfActual = signal<PdfActual>({ pais: '', info: { existe: false }, version: '', estado: 'inicial' });
+  pdfAvisoActualizado = signal(false);
+  pdfModalAbierto = signal(false);
+  pdfDescargando = signal(false);
+  pdfDisponible = computed(() => this.pdfActual().estado === 'ok');
+  pdfBotonEtiqueta = computed(() => {
+    const i = this.pdfActual().info;
+    return i.existe && i.mes && i.anio ? `${this.pdfAbreviaturas[i.mes - 1]}/${i.anio}` : '';
+  });
+  pdfTitulo = computed(() => {
+    const i = this.pdfActual().info;
+    return i.existe && i.etiqueta ? i.etiqueta : '';
+  });
+  pdfNombreDescarga = computed(() => {
+    const i = this.pdfActual().info;
+    return i.existe && i.mes && i.anio ? `PDF-Valor-Vivienda-${this.pdfAbreviaturas[i.mes - 1]}${i.anio}.pdf` : 'PDF-Valor-Vivienda.pdf';
+  });
+
   readonly clienteStore = inject(ClienteStore);
   readonly userTareaStore = inject(UserTareaStore);
   readonly presupuestoStore = inject(PresupuestoStore);
@@ -1462,7 +1570,8 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     private precioMaterialService: PrecioMaterialService,
     private adminService: AdminService,
     private verifService: EmpresaVerificacionService,
-    private verificacionPaymentService: VerificacionPaymentService
+    private verificacionPaymentService: VerificacionPaymentService,
+    private cdr: ChangeDetectorRef
   ) {
     // Sync empresas IDB → lista local + paginación
     effect(() => {
@@ -1570,6 +1679,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.loadLegacyBudgetList();
     this.initSession();
     this.cargarMensajeDashboard();
+    this.iniciarSincronizacionPdf();
     // this.suscribirMensajePublico(); // SSE reemplazado por polling
     this.iniciarPollingMensaje();
     this.iniciarDemoOnboarding();
@@ -2951,6 +3061,7 @@ private async resolveEmpresaLogoUrl(empresa: any): Promise<string> {
     this.destroy$.complete();
     // this.publicEventSource?.close(); // SSE reemplazado por polling
     if (this.mensajeInterval) clearInterval(this.mensajeInterval);
+    this.detenerSincronizacionPdf();
     if (this.expiryPollInterval) clearInterval(this.expiryPollInterval);
     if (this.premiumCtaTimer) {
       clearTimeout(this.premiumCtaTimer);
@@ -3642,7 +3753,7 @@ ngAfterViewInit() {
 
 
   // Limpiar modal-backdrop y restaurar foco para modales
-  const modals = ['exampleModal', 'listaEmpresasModal', 'imageModal', 'clientModal', 'listaClientesModal', 'miModal', 'provinciaModal', 'qrModal', 'recentTasksModal', 'buscadorInfoModal', 'ajustesListaModal', 'faqModalAjustes'];
+  const modals = ['exampleModal', 'listaEmpresasModal', 'imageModal', 'clientModal', 'listaClientesModal', 'miModal', 'provinciaModal', 'qrModal', 'recentTasksModal', 'ajustesListaModal', 'faqModalAjustes'];
   modals.forEach(modalId => {
     const modalElement = document.getElementById(modalId);
     if (modalElement) {
@@ -3755,6 +3866,7 @@ ngAfterViewInit() {
   }
 
   this.initQR();
+  this.cdr.detectChanges();
 }
 
 
@@ -3771,6 +3883,7 @@ obtenerTareas(): void {
       next: (tareas) => {
         const pais = this.userData!.pais;
         this.tareasCatalogoBase = tareas.map(t => ({ ...t }));
+        this.actualizarOpcionesFiltroTareas();
         this.aplicarFactoresCatalogo();
         this.ajustePrecioService.syncFactor(this.userCode, pais);
         this.ajustePrecioService.syncAdminFactor(pais);
@@ -3791,7 +3904,7 @@ obtenerTareas(): void {
     if (this.trialMode || this.codeExpired) {
       const demo = this.tareasCatalogoBase.map(t => ({ ...t, costo: 1234, totalCost: 1234 }));
       this.tareas = demo;
-      this.tareasFiltradas = [...demo];
+      this.aplicarFiltrosTareas();
       return;
     }
     const pais = this.userData.pais;
@@ -3803,7 +3916,7 @@ obtenerTareas(): void {
       ? this.tareasCatalogoBase.map(t => ({ ...t, costo: Math.round(t.costo * compound * 100) / 100 }))
       : this.tareasCatalogoBase.map(t => ({ ...t }));
     this.tareas = ajustadas;
-    this.tareasFiltradas = [...ajustadas];
+    this.aplicarFiltrosTareas();
   }
 
   getProvinciaIndice(provincia: string | null | undefined): number {
@@ -4504,6 +4617,21 @@ openColorSchemeModal(): void {
     }
   }
 
+  async copiarCodigoAcceso(): Promise<void> {
+    const code = this.userCode?.trim();
+    if (!code) {
+      this.appToast.warning('No hay un código de acceso disponible.');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(code);
+      this.appToast.info('Código de acceso copiado al portapapeles.');
+    } catch {
+      this.appToast.warning('No se pudo copiar el código automáticamente.');
+    }
+  }
+
   onColorPickerHexChange(value: string): void {
     const hex = this.normalizarColorHex(value, '');
     if (!hex) {
@@ -4710,16 +4838,41 @@ private loadColorScheme(): ColorScheme {
       .trim();
   }
 
-  buscar(event: Event): void {
-    const valor = (event.target as HTMLInputElement).value;
-    const fragmentos = this.normalizarTextoBusqueda(valor).split(/\s+/).filter(Boolean);
+  private actualizarOpcionesFiltroTareas(): void {
+    const fuente = this.tareasCatalogoBase.length > 0 ? this.tareasCatalogoBase : this.tareas;
+    const unicos = (valores: Array<string | null | undefined>): string[] => [
+      ...new Set(
+        valores
+          .map(valor => String(valor ?? '').trim())
+          .filter(Boolean)
+      )
+    ].sort((a, b) => a.localeCompare(b, 'es'));
 
-    if (fragmentos.length === 0) {
-      this.tareasFiltradas = [...this.tareas];
-      return;
+    this.rubrosTareas = unicos(fuente.map(tarea => tarea.rubro));
+    this.categoriasTareas = unicos(fuente.map(tarea => tarea.categoria));
+
+    const filtrosDisponibles = new Set([
+      ...this.rubrosTareas.map(rubro => `rubro|${rubro}`),
+      ...this.categoriasTareas.map(categoria => `categoria|${categoria}`)
+    ]);
+
+    if (this.filtroTarea && !filtrosDisponibles.has(this.filtroTarea)) {
+      this.filtroTarea = '';
     }
+  }
+
+  private aplicarFiltrosTareas(): void {
+    const fragmentos = this.normalizarTextoBusqueda(this.busquedaTareas).split(/\s+/).filter(Boolean);
+    const [tipoFiltro, ...valorFiltroPartes] = this.filtroTarea.split('|');
+    const valorFiltro = this.normalizarTextoBusqueda(valorFiltroPartes.join('|'));
 
     this.tareasFiltradas = this.tareas.filter(tarea => {
+      const valorClasificacion = tipoFiltro === 'rubro' ? tarea.rubro : tarea.categoria;
+      const coincideFiltro = !valorFiltro || this.normalizarTextoBusqueda(valorClasificacion) === valorFiltro;
+      if (!coincideFiltro) return false;
+
+      if (fragmentos.length === 0) return true;
+
       const textoBuscable = this.normalizarTextoBusqueda([
         tarea.tarea,
         tarea.descripcion,
@@ -4734,6 +4887,35 @@ private loadColorScheme(): ColorScheme {
 
       return fragmentos.every(fragmento => textoBuscable.includes(fragmento));
     });
+  }
+
+  get filtroTareaLabel(): string {
+    if (!this.filtroTarea) return 'Filtrar: todos';
+    const [, ...valorPartes] = this.filtroTarea.split('|');
+    return valorPartes.join('|') || 'Filtrar: todos';
+  }
+
+  toggleFiltroTareasDropdown(): void {
+    this.filtroTareasDropdownOpen = !this.filtroTareasDropdownOpen;
+  }
+
+  seleccionarFiltroTarea(valor: string): void {
+    this.filtroTarea = valor;
+    this.filtroTareasDropdownOpen = false;
+    this.aplicarFiltrosTareas();
+  }
+
+  @HostListener('document:click', ['$event'])
+  cerrarFiltroTareasAlHacerClickFuera(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.task-filter-dropdown')) {
+      this.filtroTareasDropdownOpen = false;
+    }
+  }
+
+  buscar(event: Event): void {
+    this.busquedaTareas = (event.target as HTMLInputElement).value;
+    this.aplicarFiltrosTareas();
   }
 
 
@@ -4971,6 +5153,105 @@ calcularCostoTotal(): number {
 
 
 
+  private paisParaPdf(): string {
+    if (this.userData?.pais) return this.userData.pais;
+    try {
+      const stored = JSON.parse(localStorage.getItem('userData') || '{}');
+      if (stored?.pais) return stored.pais;
+    } catch {}
+    return localStorage.getItem('demoPais') || 'Argentina';
+  }
+
+  private iniciarSincronizacionPdf(): void {
+    this.sincronizarPdf();
+    this.pdfInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') this.sincronizarPdf();
+    }, 30_000);
+    document.addEventListener('visibilitychange', this.onPdfVisibilidad);
+    window.addEventListener('focus', this.onPdfFoco);
+  }
+
+  private detenerSincronizacionPdf(): void {
+    if (this.pdfInterval) clearInterval(this.pdfInterval);
+    this.pdfInterval = null;
+    this.pdfSub?.unsubscribe();
+    if (this.pdfAvisoTimer) clearTimeout(this.pdfAvisoTimer);
+    document.removeEventListener('visibilitychange', this.onPdfVisibilidad);
+    window.removeEventListener('focus', this.onPdfFoco);
+  }
+
+  private sincronizarPdf(forzar = false): void {
+    if (this.pdfSincronizando && !forzar) {
+      this.pdfPendiente = true;
+      return;
+    }
+    this.pdfSub?.unsubscribe();
+    const pais = this.paisParaPdf();
+    this.pdfSincronizando = true;
+    this.pdfSub = this.adminService.consultarPdfMensual(pais).pipe(
+      finalize(() => {
+        this.pdfSincronizando = false;
+        if (this.pdfPendiente) {
+          this.pdfPendiente = false;
+          setTimeout(() => this.sincronizarPdf(), 0);
+        }
+      })
+    ).subscribe({
+      next: info => this.aplicarPdf(pais, info),
+      error: err => {
+        console.warn('[PDF mensual] No se pudo consultar', err);
+        const estado = this.pdfActual().estado;
+        if (estado !== 'ok' && estado !== 'sin-pdf') {
+          this.pdfActual.update(a => ({ ...a, estado: 'error' }));
+        }
+      }
+    });
+  }
+
+  private aplicarPdf(pais: string, info: PdfMensualInfo): void {
+    const anterior = this.pdfActual();
+    const version = info.existe ? (info.actualizadoEn ?? '') : '';
+    const estado: PdfEstado = info.existe ? 'ok' : 'sin-pdf';
+    if (anterior.pais === pais && anterior.version === version && anterior.estado === estado) return;
+    this.pdfActual.set({ pais, info, version, estado });
+    const modalAbierto = document.getElementById('pdfViviendaModal')?.classList.contains('show');
+    if (modalAbierto && anterior.version && anterior.version !== version) {
+      this.pdfAvisoActualizado.set(true);
+      if (this.pdfAvisoTimer) clearTimeout(this.pdfAvisoTimer);
+      this.pdfAvisoTimer = setTimeout(() => this.pdfAvisoActualizado.set(false), 4000);
+    }
+  }
+
+  reintentarPdf(): void {
+    this.pdfActual.update(a => ({ ...a, estado: 'cargando' }));
+    this.sincronizarPdf(true);
+  }
+
+  descargarPdfVivienda(): void {
+    const a = this.pdfActual();
+    if (a.estado !== 'ok' || this.pdfDescargando()) return;
+    const nombre = this.pdfNombreDescarga();
+    this.pdfDescargando.set(true);
+    this.adminService.datosPdfMensual(a.pais).pipe(
+      finalize(() => this.pdfDescargando.set(false))
+    ).subscribe({
+      next: bytes => {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = nombre;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+      error: () => this.uiDialog.warning({
+        title: 'No se pudo descargar',
+        text: 'Revisá tu conexión e intentá de nuevo.'
+      })
+    });
+  }
+
   abrirPdfVivienda() {
     if (this.trialMode) {
       this.uiDialog.warning({
@@ -4980,10 +5261,16 @@ calcularCostoTotal(): number {
       return;
     }
     const modal = document.getElementById('pdfViviendaModal');
-    if (modal) {
-      const bsModal = new (window as any).bootstrap.Modal(modal);
-      bsModal.show();
+    if (!modal) return;
+    const estado = this.pdfActual().estado;
+    if (estado === 'inicial' || estado === 'error') {
+      this.reintentarPdf();
+    } else {
+      this.sincronizarPdf();
     }
+    this.pdfModalAbierto.set(true);
+    modal.addEventListener('hidden.bs.modal', () => this.pdfModalAbierto.set(false), { once: true });
+    new (window as any).bootstrap.Modal(modal).show();
   }
 
   abrirGoogleSheets2() {
@@ -5047,9 +5334,14 @@ calcularCostoTotal(): number {
   }
 
   const reader = new FileReader();
-  reader.onload = () => {
-    const dataUrl = String(reader.result || '');
-    localStorage.setItem('demoEmpresaLogo', dataUrl);
+  reader.onload = async () => {
+    const dataUrl = await shrinkImageDataUrl(String(reader.result || ''));
+    try {
+      localStorage.setItem('demoEmpresaLogo', dataUrl);
+    } catch {
+      this.appToast.error('No hay espacio en el navegador para guardar la imagen en modo demo.');
+      return;
+    }
     this.logoUrl = dataUrl;
 
     if (this.modalImagePreview) {
@@ -5105,9 +5397,7 @@ onImageChange(event: Event): void {
 
 
 
-    saveFormData(): void {
-    if (this.codeExpired) { this.showExpiredMessage(); return; }
- if (this.trialMode) {
+  private async guardarEmpresaDemo(): Promise<void> {
   const demoEmpresasRaw = localStorage.getItem('demoEmpresas');
   const demoEmpresas = demoEmpresasRaw ? JSON.parse(demoEmpresasRaw) : [];
 
@@ -5129,7 +5419,7 @@ onImageChange(event: Event): void {
     }
   }
 
-  const localLogo = localStorage.getItem('demoEmpresaLogo') || this.logoUrl || '';
+  const localLogo = await shrinkImageDataUrl(localStorage.getItem('demoEmpresaLogo') || this.logoUrl || '');
 
   const nuevaEmpresa: Empresa = {
     id: Date.now(),
@@ -5156,18 +5446,36 @@ onImageChange(event: Event): void {
     infoBoxOpacity: this.presupuestoInfoBoxOpacity
   };
 
+    // Reduce también los logos guardados antes, que pueden tener el almacenamiento lleno
+  for (const empresa of demoEmpresas) {
+    if (empresa.logoUrl?.startsWith('data:')) empresa.logoUrl = await shrinkImageDataUrl(empresa.logoUrl);
+  }
   demoEmpresas.push(nuevaEmpresa);
-  localStorage.setItem('demoEmpresas', JSON.stringify(demoEmpresas));
+  try {
+    localStorage.removeItem('demoEmpresaLogo');
+    localStorage.removeItem('selectedEmpresa');
+    localStorage.setItem('demoEmpresas', JSON.stringify(demoEmpresas));
+    localStorage.setItem('selectedEmpresaId', String(nuevaEmpresa.id));
+    localStorage.setItem('selectedEmpresa', JSON.stringify(nuevaEmpresa));
+    if (localLogo) localStorage.setItem('demoEmpresaLogo', localLogo);
+  } catch {
+    this.appToast.error('No hay espacio en el navegador para guardar la empresa demo. Probá con un logo más liviano.');
+    return;
+  }
   this.empresas = demoEmpresas;
   this.updatePaginatedEmpresas();
   this.selectedEmpresaId = nuevaEmpresa;
-  localStorage.setItem('selectedEmpresaId', String(nuevaEmpresa.id));
-  localStorage.setItem('selectedEmpresa', JSON.stringify(nuevaEmpresa));
 
   this.actualizarImagenEmpresa(nuevaEmpresa);
   this.closeEmpresaModal();
   this.uiDialog.success({ title: 'Empresa creada', text: 'La empresa demo fue creada correctamente.' });
   this.limpiarEmpresaForm();
+  }
+
+    saveFormData(): void {
+    if (this.codeExpired) { this.showExpiredMessage(); return; }
+ if (this.trialMode) {
+  void this.guardarEmpresaDemo();
   return;
 }
 
@@ -6115,6 +6423,65 @@ fetchUserData(): void {
 
   private getLocationName(): string {
     return this.userData?.provincia || this.userData?.pais || 'Buenos Aires';
+  }
+
+  formatForecastDate(date: Date | string): string {
+    const parsedDate = date instanceof Date ? date : new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return '';
+    }
+
+    const calendarDate = new Date(Date.UTC(
+      parsedDate.getUTCFullYear(),
+      parsedDate.getUTCMonth(),
+      parsedDate.getUTCDate(),
+      12
+    ));
+    const formatted = new Intl.DateTimeFormat('es-AR', {
+      day: 'numeric',
+      month: 'short',
+      weekday: 'long',
+      timeZone: 'UTC'
+    }).format(calendarDate);
+
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1).replace(/\.$/, '');
+  }
+
+  weatherIcon(code: number): string {
+    if (code === 0) {
+      return 'bi-sun-fill';
+    }
+
+    if (code === 1 || code === 2) {
+      return 'bi-cloud-sun-fill';
+    }
+
+    if (code === 3) {
+      return 'bi-cloud-fill';
+    }
+
+    if (code === 45 || code === 48) {
+      return 'bi-cloud-fog2-fill';
+    }
+
+    if (code >= 51 && code <= 55) {
+      return 'bi-cloud-drizzle-fill';
+    }
+
+    if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) {
+      return 'bi-cloud-rain-fill';
+    }
+
+    if (code === 71 || code === 73 || code === 75) {
+      return 'bi-snow';
+    }
+
+    if (code === 95 || code === 96 || code === 99) {
+      return 'bi-cloud-lightning-rain-fill';
+    }
+
+    return 'bi-cloud-fill';
   }
 
   weatherDescription(code: number): string {

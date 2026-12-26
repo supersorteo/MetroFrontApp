@@ -1,0 +1,236 @@
+<div class="owner">
+  <div class="owner__shell">
+
+    @if (!authenticated()) {
+      <form class="op-card op-card--login" (ngSubmit)="login()" autocomplete="off" novalidate>
+        <img class="op-card__logo" [src]="'assets/icons/metro-logo-transparent.png' | assetUrl" alt="METRO" width="84" height="84">
+        <h1 class="op-card__title">Acceso de propietario</h1>
+        <p class="op-card__lead">Esta consola es solo para la administración de METRO.</p>
+
+        <div class="op-field">
+          <label class="op-field__label" for="owner-user">Usuario</label>
+          <input id="owner-user" class="op-field__input" name="username" type="text" autocomplete="off"
+                 autocapitalize="off" spellcheck="false" required
+                 [ngModel]="username()" (ngModelChange)="username.set($event)">
+        </div>
+
+        <div class="op-field">
+          <label class="op-field__label" for="owner-pass">Contraseña</label>
+          <div class="op-field__wrap">
+            <input id="owner-pass" class="op-field__input op-field__input--pw" name="password"
+                   [type]="visible()['login'] ? 'text' : 'password'" autocomplete="off" required
+                   [ngModel]="password()" (ngModelChange)="password.set($event)">
+            <button type="button" class="op-field__eye" (click)="toggleVisible('login')"
+                    [attr.aria-label]="visible()['login'] ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    [attr.aria-pressed]="!!visible()['login']">
+              <i class="bi" [class.bi-eye]="!visible()['login']" [class.bi-eye-slash]="visible()['login']" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        @if (error()) {
+          <p class="op-alert op-alert--error" role="alert">{{ error() }}</p>
+        }
+
+        <button class="op-btn op-btn--primary op-btn--block" type="submit" [disabled]="loading() || !username() || !password()">
+          {{ loading() ? 'Verificando…' : 'Ingresar' }}
+        </button>
+      </form>
+    } @else {
+      <header class="op-bar">
+        <div class="op-bar__brand">
+          <img class="op-bar__logo" [src]="'assets/icons/metro-logo-transparent.png' | assetUrl" alt="METRO" width="44" height="44">
+          <div>
+            <h1 class="op-bar__title">Panel de propietario</h1>
+            <p class="op-bar__meta">Sesión activa · vence en {{ remaining() }}</p>
+          </div>
+        </div>
+        <button class="op-btn op-btn--ghost" type="button" (click)="logout()">Cerrar sesión</button>
+      </header>
+
+      <main class="op-card op-card--panel">
+        <div class="op-card__head">
+          <h2 class="op-card__heading">Administradores de país</h2>
+          <p class="op-card__lead">Al resetear una contraseña, la anterior deja de funcionar al instante y se genera una temporal.</p>
+        </div>
+
+        @if (error()) {
+          <p class="op-alert op-alert--error" role="alert">{{ error() }}</p>
+        }
+
+        @if (tempPassword(); as temp) {
+          <section class="op-reveal" aria-live="polite">
+            <h3 class="op-reveal__title">Contraseña temporal de {{ temp.username }}</h3>
+            <div class="op-reveal__row">
+              <code class="op-reveal__code">{{ temp.value }}</code>
+              <button class="op-btn op-btn--primary" type="button" (click)="copy(temp.value)">
+                {{ copied() ? 'Copiada' : 'Copiar' }}
+              </button>
+            </div>
+            <p class="op-reveal__note">Solo se muestra esta vez. Enviásela por un canal seguro y pedile que la cambie desde Editar perfil.</p>
+            <button class="op-btn op-btn--ghost op-btn--small" type="button" (click)="dismissTemp()">Ya la guardé</button>
+          </section>
+        }
+
+        @if (loadingAdmins()) {
+          <p class="op-empty">Cargando administradores…</p>
+        } @else if (admins().length === 0 && !error()) {
+          <p class="op-empty">No hay administradores registrados.</p>
+        } @else {
+          <ul class="op-list">
+            @for (admin of admins(); track admin.id) {
+              <li class="op-row">
+                <span class="op-row__plate" aria-hidden="true">{{ admin.pais }}</span>
+                <div class="op-row__info">
+                  <span class="op-row__name">{{ admin.nombre }}</span>
+                  <span class="op-row__user">{{ admin.username }}</span>
+                </div>
+
+                <button class="op-btn op-btn--outline op-btn--small" type="button" [disabled]="resettingId() !== null" (click)="resetPassword(admin)">
+                  {{ resettingId() === admin.id ? 'Reseteando…' : 'Resetear contraseña' }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </main>
+
+      <section class="op-card op-card--account">
+        <div class="op-card__head op-card__head--row">
+          <div>
+            <h2 class="op-card__heading">Mis credenciales</h2>
+            <p class="op-card__lead">Tu usuario y contraseña de propietario.</p>
+          </div>
+          <button #accountTrigger class="op-btn op-btn--outline op-btn--small" type="button" aria-haspopup="dialog" (click)="openAccount()">Cambiar</button>
+        </div>
+      </section>
+    }
+
+  </div>
+
+  @if (editingAccount()) {
+    <div class="op-modal">
+      <div #dialog class="op-modal__box" role="dialog" aria-modal="true" aria-labelledby="acc-title" (keydown.tab)="trapFocus($event)" (keydown.shift.tab)="trapFocus($event)">
+        <header class="op-modal__head">
+          <span class="op-modal__badge" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
+          <div class="op-modal__titles">
+            <h2 class="op-modal__title" id="acc-title">Cambiar credenciales</h2>
+            <p class="op-card__lead">Confirmá tu contraseña actual para guardar.</p>
+          </div>
+          <button class="op-modal__close" type="button" (mousedown)="$event.preventDefault()" aria-label="Cerrar" [disabled]="savingAccount()" (click)="dismissAccount()">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <form class="op-form" (ngSubmit)="saveAccount()" novalidate>
+          <div class="op-modal__body">
+            <div class="op-field">
+              <label class="op-field__label" for="acc-user">Usuario</label>
+              <input id="acc-user" class="op-field__input" name="accountUsername" type="text" autocomplete="off"
+                     autocapitalize="off" spellcheck="false" maxlength="100"
+                     [class.op-field__input--invalid]="shownErrors().user" [attr.aria-invalid]="!!shownErrors().user" [attr.aria-describedby]="shownErrors().user ? 'err-user' : null"
+                     [ngModel]="accountUsername()" (ngModelChange)="editField('user', accountUsername, $event)" (blur)="leaveField('user')">
+              @if (shownErrors().user) {
+                <p class="op-field__error" id="err-user" role="alert">
+                  <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ shownErrors().user }}
+                </p>
+              }
+            </div>
+            <div class="op-field">
+              <label class="op-field__label" for="acc-current">Contraseña actual</label>
+              <div class="op-field__wrap">
+                <input id="acc-current" class="op-field__input op-field__input--pw" name="currentPassword"
+                       [type]="visible()['current'] ? 'text' : 'password'" autocomplete="off" maxlength="72"
+                       [class.op-field__input--invalid]="shownErrors().current" [attr.aria-invalid]="!!shownErrors().current" [attr.aria-describedby]="shownErrors().current ? 'err-current' : null"
+                       [ngModel]="currentPassword()" (ngModelChange)="editField('current', currentPassword, $event)" (blur)="leaveField('current')">
+                <button type="button" class="op-field__eye" (mousedown)="$event.preventDefault()" (click)="toggleVisible('current')"
+                        [attr.aria-label]="visible()['current'] ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        [attr.aria-pressed]="!!visible()['current']">
+                  <i class="bi" [class.bi-eye]="!visible()['current']" [class.bi-eye-slash]="visible()['current']" aria-hidden="true"></i>
+                </button>
+              </div>
+              @if (shownErrors().current) {
+                <p class="op-field__error" id="err-current" role="alert">
+                  <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ shownErrors().current }}
+                </p>
+              }
+            </div>
+
+            <hr class="op-modal__rule">
+
+            <div class="op-field">
+              <label class="op-field__label" for="acc-new">Contraseña nueva</label>
+              <div class="op-field__wrap">
+                <input id="acc-new" class="op-field__input op-field__input--pw" name="newPassword"
+                       [type]="visible()['new'] ? 'text' : 'password'" autocomplete="new-password" maxlength="72"
+                       [class.op-field__input--invalid]="shownErrors().next" [attr.aria-invalid]="!!shownErrors().next" [attr.aria-describedby]="shownErrors().next ? 'err-next' : null"
+                       [ngModel]="newPassword()" (ngModelChange)="editField('next', newPassword, $event)" (blur)="leaveField('next')">
+                <button type="button" class="op-field__eye" (mousedown)="$event.preventDefault()" (click)="toggleVisible('new')"
+                        [attr.aria-label]="visible()['new'] ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        [attr.aria-pressed]="!!visible()['new']">
+                  <i class="bi" [class.bi-eye]="!visible()['new']" [class.bi-eye-slash]="visible()['new']" aria-hidden="true"></i>
+                </button>
+              </div>
+              @if (shownErrors().next) {
+                <p class="op-field__error" id="err-next" role="alert">
+                  <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ shownErrors().next }}
+                </p>
+              }
+              @if (newPassword()) {
+                <div class="op-meter" [attr.data-level]="strength().level">
+                  <div class="op-meter__bar" aria-hidden="true">
+                    @for (step of [1, 2, 3, 4]; track step) {
+                      <span [class.on]="step <= strength().level"></span>
+                    }
+                  </div>
+                  <p class="op-meter__label" aria-live="polite">Seguridad: <strong>{{ strength().label }}</strong></p>
+                  <ul class="op-meter__rules">
+                    @for (rule of passwordRules(); track rule.label) {
+                      <li [class.met]="rule.met">
+                        <i class="bi" [class.bi-check-circle-fill]="rule.met" [class.bi-circle]="!rule.met" aria-hidden="true"></i>
+                        {{ rule.label }}
+                      </li>
+                    }
+                  </ul>
+                </div>
+              } @else {
+                <p class="op-field__hint">Dejala vacía para conservar la actual.</p>
+              }
+            </div>
+
+            <div class="op-field">
+              <label class="op-field__label" for="acc-repeat">Repetir contraseña nueva</label>
+              <div class="op-field__wrap">
+                <input id="acc-repeat" class="op-field__input op-field__input--pw" name="repeatPassword"
+                       [type]="visible()['repeat'] ? 'text' : 'password'" autocomplete="new-password" maxlength="72"
+                       [class.op-field__input--invalid]="shownErrors().repeat" [attr.aria-invalid]="!!shownErrors().repeat" [attr.aria-describedby]="shownErrors().repeat ? 'err-repeat' : null"
+                       [ngModel]="repeatPassword()" (ngModelChange)="editField('repeat', repeatPassword, $event)" (blur)="leaveField('repeat')">
+                <button type="button" class="op-field__eye" (mousedown)="$event.preventDefault()" (click)="toggleVisible('repeat')"
+                        [attr.aria-label]="visible()['repeat'] ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        [attr.aria-pressed]="!!visible()['repeat']">
+                  <i class="bi" [class.bi-eye]="!visible()['repeat']" [class.bi-eye-slash]="visible()['repeat']" aria-hidden="true"></i>
+                </button>
+              </div>
+              @if (shownErrors().repeat) {
+                <p class="op-field__error" id="err-repeat" role="alert">
+                  <i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ shownErrors().repeat }}
+                </p>
+              }
+            </div>
+
+            @if (accountError()) {
+              <p class="op-alert op-alert--error" role="alert">{{ accountError() }}</p>
+            }
+          </div>
+
+          <footer class="op-form__actions">
+            <button class="op-btn op-btn--ghost" type="button" (mousedown)="$event.preventDefault()" [disabled]="savingAccount()" (click)="dismissAccount()">Cancelar</button>
+            <button class="op-btn op-btn--primary" type="submit" (mousedown)="$event.preventDefault()" [disabled]="savingAccount()">
+              {{ savingAccount() ? 'Guardando…' : 'Guardar cambios' }}
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  }
+</div>
